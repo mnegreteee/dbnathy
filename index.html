@@ -1165,6 +1165,16 @@ body.compact-mode .fecha-imp-grid{grid-template-columns:repeat(3,1fr)!important;
 .skel-line{height:12px;margin-bottom:8px;}
 .skel-card{height:76px;border-radius:var(--radius);}
 
+/* ── MODO PRIVACIDAD: estilos "blur"/"glass"/"barras" ── */
+body.privacy-blur-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total){filter:blur(var(--mf-blur-level,10px));transition:filter .15s;}
+body.privacy-blur-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total):hover{filter:none;}
+body.privacy-glass-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total){position:relative;}
+body.privacy-glass-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total)::after{content:'🔒';position:absolute;inset:-3px -5px;display:flex;align-items:center;justify-content:center;font-size:.85em;color:var(--text3);background:var(--bg4);border-radius:6px;box-shadow:inset 0 0 0 1px var(--border);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);transition:opacity .15s;}
+body.privacy-glass-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total):hover::after{opacity:0;pointer-events:none;}
+body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total){position:relative;}
+body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total)::after{content:'';position:absolute;inset:-2px -3px;border-radius:6px;background:linear-gradient(90deg,var(--bg3) 25%,var(--bg4) 50%,var(--bg3) 75%);background-size:200% 100%;animation:skelShine 1.3s ease-in-out infinite;transition:opacity .15s;}
+body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.dash-kpi-val,.dash-patrimonio-val,.dash-var-badge,.cm-sum .v,.cm-bal,.cm-bt,.account-table td:last-child,.anual-table td:not(:first-child),.auto-fila b,.auto-kpi .v,.auto-tbl td,.budget-nums,.chart-summary-top3-amt,.chart-summary-top3-rank,.chart-summary-value,.compare-val,.cp-row-precio,.cu-box .cu-l,.cu-tabla td.cu-n,.cu-tabla th.cu-n,.cu-var,.deuda-monto,.deuda-sum-val,.dm-sum-val,.dm-table td,.fuel-card .fc-tot,.fuel-card .fc-v,.fuel-sum-val,.fuel-table td,.gs-amt,.gs-eqb .v,.gs-kpi-v,.gs-line b,.gs-mx td,.gs-mx-vmini,.gs-mxd-a,.gs-mxd-d,.gs-res b,.gs-stats b,.gs-tip b,.hg-kpi .v,.hg-tbl td,.mg-kpi b,.mg-tot,.pb-monto,.person-amount,.proj-val,.srv-total-val,.tc-global-table td,.tc-group-total,.tc-grouped-stat-val,.tc-info-cell-val,.tc-mov-card-amount,.tc-sum-val,.tct-table td,.tcx-stat b,.var-chip,.ar-big,.ar-part b,.ar-row b,.catdetail-amt,.ar-var,.gs-mxd-e,.gs-mxd-g,.srv-sub,.money,#catdetail-total):hover::after{opacity:0;pointer-events:none;}
+
 /* ── Transición suave al cambiar de página ── */
 .page.active{animation:pageIn .16s ease;}
 @keyframes pageIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
@@ -1531,8 +1541,25 @@ body.compact-mode .fecha-imp-grid{grid-template-columns:repeat(3,1fr)!important;
             <button class="config-action-btn neutral" id="cfg-numeros-compactos-btn" onclick="toggleNumerosCompactosDefault()">🔢 Mostrando compactos (15.4K)</button>
           </div>
           <div class="config-row">
-            <div class="config-row-label">Ocultar cifras<small>Enmascara todos los montos</small></div>
-            <button class="config-action-btn neutral" onclick="toggleHide()">👁 Ocultar / Mostrar</button>
+            <div class="config-row-label">Ocultar cifras<small>Enmascara todos los montos — también con el ícono 👁 de la barra de arriba, o Ctrl/Cmd+Shift+H</small></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <select id="cfg-privacy-style" onchange="setPrivacyStyle(this.value)" style="padding:5px 6px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:11px">
+                <option value="texto">Texto "••••"</option>
+                <option value="blur">Difuminado</option>
+                <option value="glass">Vidrio esmerilado 🔒</option>
+                <option value="barras">Barras</option>
+              </select>
+              <button class="config-action-btn neutral" onclick="toggleHide()">👁 Ocultar / Mostrar</button>
+            </div>
+          </div>
+          <div class="config-row" id="cfg-blur-level-row" style="display:none">
+            <div class="config-row-label">Nivel de difuminado<small>Qué tan borroso se ve — súbelo si todavía alcanzas a leer algún monto</small></div>
+            <select id="cfg-blur-level" onchange="setPrivacyBlurLevel(this.value)" style="padding:5px 6px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:11px">
+              <option value="5">Suave</option>
+              <option value="10">Medio</option>
+              <option value="16">Fuerte</option>
+              <option value="26">Muy fuerte</option>
+            </select>
           </div>
           <div class="config-row" style="flex-direction:column;align-items:stretch;gap:8px">
             <div class="config-row-label">Fondo personalizado<small>Elige un patrón sutil de fondo para toda la app</small></div>
@@ -4347,9 +4374,9 @@ body.compact-mode .fecha-imp-grid{grid-template-columns:repeat(3,1fr)!important;
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.150.0';
-const APP_VERSION_DATE = '07/12/26 - 19:20'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🆕 El historial de un Pago/Ingreso Frecuente (📅, al costado de cada uno en la lista) ahora muestra la fecha exacta en la que se registró cada mes pagado, junto al monto (ej. "✅ S/ 1,237.38 (14/11/26)") — antes solo se veía el monto, sin saber qué día se hizo. Aplica a los 3 tipos de frecuencia (mensual, semestral y anual).';
+const APP_VERSION = 'v1.151.0';
+const APP_VERSION_DATE = '07/12/26 - 15:33'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🆕 "Ocultar cifras" (⚙ Config, o el ícono 👁 de arriba, o Ctrl/Cmd+Shift+H) ahora tiene 4 estilos para elegir, no solo el texto "••••": Difuminado (con 4 niveles de intensidad), Vidrio esmerilado 🔒 y Barras — los 3 nuevos dejan ver la forma del monto pero no el número, y se puede espiar pasando el mouse encima. Además, ahora recuerda el estilo y si lo dejaste activado la última vez, en vez de siempre empezar visible al recargar.';
 
 // ══════════════════════════════════════════════════════
 //  CONSTANTS & STATE
@@ -6602,16 +6629,75 @@ function loadFondoPersonalizado(){
   if(label) label.textContent=opacidad+'%';
 }
 
+// ── MODO PRIVACIDAD: estilos "blur"/"glass"/"barras" (recuerda el estilo
+// elegido y tiene atajo de teclado, igual que financedb) ──
+let hiddenStyle='texto'; // 'texto' (••••, como siempre) | 'blur' | 'glass' (vidrio esmerilado) | 'barras' — estos 3 últimos dejan el monto real intacto en el DOM y lo tapan con CSS (mismo valor real debajo, se puede espiar con :hover)
+const PRIVACY_STYLES_CSS=['blur','glass','barras']; // estilos que se implementan con una clase en <body> (ver privacy-*-active en el CSS) — 'texto' es aparte, lo maneja M()
+const PRIVACY_BLUR_LEVELS=[5,10,16,26]; // px
+let hiddenBlurLevel=10;
+// Prende/apaga en <body> la clase CSS que corresponde al estilo elegido
+// (ninguna si el modo privacidad está apagado, o si el estilo es 'texto').
+function aplicarClasePrivacidad(){
+  const activo = hiddenMode && PRIVACY_STYLES_CSS.includes(hiddenStyle);
+  PRIVACY_STYLES_CSS.forEach(s=>document.body.classList.toggle('privacy-'+s+'-active', activo && hiddenStyle===s));
+  const row=document.getElementById('cfg-blur-level-row');
+  if(row) row.style.display=(hiddenStyle==='blur')?'flex':'none';
+}
+function setPrivacyBlurLevel(px){
+  hiddenBlurLevel = PRIVACY_BLUR_LEVELS.includes(+px) ? +px : 10;
+  localStorage.setItem('nathy_mf_blur_level', String(hiddenBlurLevel));
+  document.documentElement.style.setProperty('--mf-blur-level', hiddenBlurLevel+'px');
+  const sel=document.getElementById('cfg-blur-level');
+  if(sel) sel.value=String(hiddenBlurLevel);
+}
 function toggleHide(){
   hiddenMode=!hiddenMode;
+  localStorage.setItem('nathy_mf_hidden_mode', hiddenMode?'1':'0');
   const btn=document.getElementById('eye-btn');
   if(btn){
     btn.textContent=hiddenMode?'🙈':'👁';
     btn.classList.toggle('hidden-active',hiddenMode);
   }
+  aplicarClasePrivacidad();
   render();
 }
-function M(val){return hiddenMode?'••••':(val===undefined||val===null?'—':val);}
+function setPrivacyStyle(style){
+  hiddenStyle = (style==='texto'||PRIVACY_STYLES_CSS.includes(style)) ? style : 'texto';
+  localStorage.setItem('nathy_mf_privacy_style', hiddenStyle);
+  aplicarClasePrivacidad();
+  const sel=document.getElementById('cfg-privacy-style');
+  if(sel) sel.value=hiddenStyle;
+  if(hiddenMode) render();
+}
+// Se llama una vez al arrancar — recuerda si lo dejaste activado la última
+// vez, en vez de siempre empezar visible.
+function loadHiddenMode(){
+  const guardado=localStorage.getItem('nathy_mf_privacy_style');
+  hiddenStyle = (guardado==='texto'||PRIVACY_STYLES_CSS.includes(guardado)) ? guardado : 'texto';
+  const sel=document.getElementById('cfg-privacy-style');
+  if(sel) sel.value=hiddenStyle;
+  const guardadoBlur=parseInt(localStorage.getItem('nathy_mf_blur_level'),10);
+  hiddenBlurLevel = PRIVACY_BLUR_LEVELS.includes(guardadoBlur) ? guardadoBlur : 10;
+  document.documentElement.style.setProperty('--mf-blur-level', hiddenBlurLevel+'px');
+  const selBlur=document.getElementById('cfg-blur-level');
+  if(selBlur) selBlur.value=String(hiddenBlurLevel);
+  if(localStorage.getItem('nathy_mf_hidden_mode')==='1'){
+    hiddenMode=true;
+    const btn=document.getElementById('eye-btn');
+    if(btn){ btn.textContent='🙈'; btn.classList.add('hidden-active'); }
+  }
+  aplicarClasePrivacidad();
+}
+// Atajo de teclado Ctrl/Cmd+Shift+H — en cualquier parte de la app, salvo
+// mientras se escribe dentro de un campo de texto.
+document.addEventListener('keydown', e=>{
+  if(!(e.key==='H'||e.key==='h') || !e.shiftKey || !(e.ctrlKey||e.metaKey)) return;
+  const tag=(document.activeElement&&document.activeElement.tagName)||'';
+  if(tag==='INPUT'||tag==='TEXTAREA') return;
+  e.preventDefault();
+  toggleHide();
+});
+function M(val){return hiddenMode&&hiddenStyle==='texto'?'••••':(val===undefined||val===null?'—':val);}
 
 // ── PAGES ─────────────────────────────────────────────
 function closeAllNavDropdowns(){
@@ -31223,6 +31309,13 @@ function seedDemo(){
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
  {
+  "v": "v1.151.0",
+  "fecha": "07/12/26",
+  "cambios": [
+   "🆕 \"Ocultar cifras\" ahora tiene 4 estilos para elegir, no solo el texto \"••••\": Difuminado (con 4 niveles de intensidad: suave/medio/fuerte/muy fuerte), Vidrio esmerilado 🔒 y Barras — los 3 nuevos dejan ver la forma del monto pero no el número, y se puede espiar pasando el mouse encima (:hover). Se elige desde ⚙ Config → Privacidad. Además, ahora recuerda el estilo elegido y si lo dejaste activado la última vez, en vez de siempre empezar visible al recargar la página. También se puede activar/desactivar con Ctrl/Cmd+Shift+H desde cualquier parte de la app."
+  ]
+ },
+ {
   "v": "v1.150.0",
   "fecha": "07/12/26",
   "cambios": [
@@ -32404,7 +32497,7 @@ cfgAgrupar();
 (function(){ const _tc=toggleConfig; toggleConfig=function(e){ const r=_tc.apply(this,arguments); cfgResumenes(); return r; }; })();
 
 // ── INIT ─────────────────────────────────────────────
-loadTheme();loadCompact();loadAccentColor();loadFondoPersonalizado();renderRelojesMundiales();
+loadTheme();loadCompact();loadAccentColor();loadFondoPersonalizado();loadHiddenMode();renderRelojesMundiales();
 // "Última actividad" del historial de sesiones — cada 5 min mientras la
 // pestaña esté abierta, y también justo antes de que se oculte/cierre (el
 // mejor esfuerzo posible, ya que no existe un evento 100% confiable de
