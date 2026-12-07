@@ -4347,9 +4347,9 @@ body.compact-mode .fecha-imp-grid{grid-template-columns:repeat(3,1fr)!important;
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.149.0';
-const APP_VERSION_DATE = '07/12/26 - 19:10'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🐛 En iPhone (Safari), el menú de ⚙ Config a veces no se veía al abrirlo, o se veía pero con la última tarjeta ("⚠ Zona de peligro") cortada a la mitad sin importar cuánto hicieras scroll. La causa: el panel vive dentro de la franja de íconos superior, que en celular se desliza de lado a lado, y Safari a veces lo atrapaba ahí dentro en vez de dejarlo cubrir toda la pantalla — además, su alto máximo no coincidía con la pantalla visible real. Ahora, al abrirse en celular, el panel se saca temporalmente de esa franja y su alto se calcula según la pantalla visible real, para que siempre se vea completo.';
+const APP_VERSION = 'v1.150.0';
+const APP_VERSION_DATE = '07/12/26 - 19:20'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🆕 El historial de un Pago/Ingreso Frecuente (📅, al costado de cada uno en la lista) ahora muestra la fecha exacta en la que se registró cada mes pagado, junto al monto (ej. "✅ S/ 1,237.38 (14/11/26)") — antes solo se veía el monto, sin saber qué día se hizo. Aplica a los 3 tipos de frecuencia (mensual, semestral y anual).';
 
 // ══════════════════════════════════════════════════════
 //  CONSTANTS & STATE
@@ -23527,7 +23527,7 @@ function openPFHistorial(id){
         pagadosCount++; aplicablesCount++;
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:12px">${label}</span>
-          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+reg.fecha+')':''}</span>
+          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}</span>
         </div>`;
       } else if(esAntesDeCrear){
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
@@ -23571,7 +23571,7 @@ function openPFHistorial(id){
         pagadosCount++;
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:12px">${label}</span>
-          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+reg.fecha+')':''}</span>
+          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}</span>
         </div>`;
       }
       return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
@@ -23621,7 +23621,7 @@ function openPFHistorial(id){
       return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
         <div style="display:flex;align-items:center;justify-content:space-between">
           <span style="font-size:12px">${label}</span>
-          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}</span>
+          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}</span>
         </div>
         ${desglose}
       </div>`;
@@ -31222,6 +31222,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.150.0",
+  "fecha": "07/12/26",
+  "cambios": [
+   "🆕 El historial de un Pago/Ingreso Frecuente (📅 al costado de cada uno) ahora muestra la fecha exacta de cada mes pagado, junto al monto (ej. \"✅ S/ 1,237.38 (14/11/26)\") — antes solo aparecía el monto, sin indicar qué día se registró. Aplica a los 3 tipos de frecuencia (mensual, semestral, anual)."
+  ]
+ },
  {
   "v": "v1.149.0",
   "fecha": "07/12/26",
