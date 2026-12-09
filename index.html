@@ -4374,9 +4374,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.151.0';
-const APP_VERSION_DATE = '07/12/26 - 15:33'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🆕 "Ocultar cifras" (⚙ Config, o el ícono 👁 de arriba, o Ctrl/Cmd+Shift+H) ahora tiene 4 estilos para elegir, no solo el texto "••••": Difuminado (con 4 niveles de intensidad), Vidrio esmerilado 🔒 y Barras — los 3 nuevos dejan ver la forma del monto pero no el número, y se puede espiar pasando el mouse encima. Además, ahora recuerda el estilo y si lo dejaste activado la última vez, en vez de siempre empezar visible al recargar.';
+const APP_VERSION = 'v1.152.0';
+const APP_VERSION_DATE = '09/12/26 - 12:09'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '💱 Comparador de Tipo de Cambio: el resumen de "compras en X y vuelves a vender en Y" ahora muestra también cuánto ganarías o perderías, en soles y en porcentaje (verde si ganas, rojo si pierdes).';
 
 // ══════════════════════════════════════════════════════
 //  CONSTANTS & STATE
@@ -31318,6 +31318,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.152.0",
+  "fecha": "09/12/26",
+  "cambios": [
+   "💱 Comparador de Tipo de Cambio: el resumen de \"compras en X y vuelves a vender en Y\" ahora muestra entre paréntesis cuánto ganarías o perderías con esa vuelta, en soles y en porcentaje — en verde si ganas, en rojo si pierdes."
+  ]
+ },
  {
   "v": "v1.151.0",
   "fecha": "07/12/26",
