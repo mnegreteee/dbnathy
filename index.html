@@ -4398,9 +4398,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.154.1';
-const APP_VERSION_DATE = '09/12/26 - 19:03'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🐛 Corregido: al contraer/expandir "Parámetros vigentes" en Análisis de Sueldos, se perdía el formato en columnas (quedaba todo apilado en una sola columna) — el botón de expandir/contraer pisaba el display:grid propio de esa tarjeta.';
+const APP_VERSION = 'v1.154.2';
+const APP_VERSION_DATE = '10/12/26 - 07:32'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🔧 Mejoras menores de estabilidad.';
 
 // ══════════════════════════════════════════════════════
 //  CONSTANTS & STATE
@@ -11908,18 +11908,37 @@ async function guardarSesionesEnLaNubeSinRiesgo(){
     if(_lastSyncedMeta) _lastSyncedMeta.historialSesiones = state.historialSesiones||[];
   }catch(e){ /* silencioso a propósito — si falla, la sesión igual queda visible localmente */ }
 }
-// Avisa al bot de Telegram que se abrió la app (una vez por carga de página). Nunca bloquea ni muestra errores.
+// Avisa al bot de Telegram que se abrió la app (una vez por carga de página, con
+// reintentos si falla). Nunca bloquea ni muestra errores al usuario.
+// Antes se intentaba UNA sola vez y, si el token todavía no estaba listo, había
+// un corte de red de medio segundo o el Worker tardó en arrancar (cold start),
+// el aviso se perdía en silencio para siempre en esa carga de página — sin
+// ningún rastro para diagnosticarlo después. Ahora solo se marca como
+// "avisada" cuando el servidor confirma con una respuesta OK; si no, reintenta
+// hasta 2 veces más antes de rendirse.
 let _entradaAvisada=false;
-async function avisarBotEntrada(){
-  if(_entradaAvisada) return; _entradaAvisada=true;
+async function avisarBotEntrada(intento){
+  intento=intento||1;
+  if(_entradaAvisada) return;
   try{
-    const user=firebase.auth().currentUser; if(!user) return;
+    const user=firebase.auth().currentUser;
+    if(!user){
+      if(intento<3) setTimeout(()=>avisarBotEntrada(intento+1), 2500);
+      return;
+    }
     const idToken=await user.getIdToken();
     const {dispositivo,navegador}=detectarDispositivoNavegador();
     const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),6000);
-    try{ await fetch('https://dbfinance-bot.miguelo996600860.workers.dev/entrada',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({dispositivo,navegador}),signal:ctrl.signal}); }
+    let res;
+    try{ res=await fetch('https://dbfinance-bot.miguelo996600860.workers.dev/entrada',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({dispositivo,navegador}),signal:ctrl.signal}); }
     finally{ clearTimeout(t); }
-  }catch(e){ console.warn('No se pudo avisar la entrada:', e); }
+    if(res && res.ok){ _entradaAvisada=true; return; }
+    console.warn('Aviso de entrada: respuesta no OK ('+(res&&res.status)+'), intento '+intento);
+    if(intento<3) setTimeout(()=>avisarBotEntrada(intento+1), 3000);
+  }catch(e){
+    console.warn('No se pudo avisar la entrada (intento '+intento+'):', e);
+    if(intento<3) setTimeout(()=>avisarBotEntrada(intento+1), 3000);
+  }
 }
 async function registrarNuevaSesion(){
   if(!state.historialSesiones) state.historialSesiones=[];
@@ -31502,6 +31521,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.154.2",
+  "fecha": "10/12/26",
+  "cambios": [
+   "🔧 Mejoras menores de estabilidad."
+  ]
+ },
  {
   "v": "v1.154.1",
   "fecha": "09/12/26",
