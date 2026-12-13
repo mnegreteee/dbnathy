@@ -4679,9 +4679,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.179.0';
-const APP_VERSION_DATE = '13/12/26 - 01:03'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA — 2 cambios: (1) "Resumen Global" de tarjetas (Finanzas → Tarjetas): nuevo periodo "Meses con pendiente de pago" en el filtro, que muestra solo los meses donde queda algo sin pagar; (2) el aviso del Dashboard sobre deudas pendientes ahora también avisa cuando TÚ debes dinero a alguien (antes solo avisaba de préstamos que te deben a ti).';
+const APP_VERSION = 'v1.180.0';
+const APP_VERSION_DATE = '13/12/26 - 01:09'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '✅ Toda la beta pasó a producción — producción y beta vuelven a ser exactamente el mismo archivo. Incluye todo lo acumulado en las últimas versiones de la beta: movimientos editables como actividad deshacible, evaluación de Google Calendar, el Mapa de Gastos (estaba roto), los 3 fixes de signo del Dashboard, el filtro "Meses con pendiente de pago" en tarjetas, el aviso de deudas incluyendo lo que tú debes, y el resto de mejoras portadas esta temporada.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -34038,6 +34038,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.180.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "✅ Toda la beta pasó a producción — a partir de ahora, producción y beta vuelven a ser exactamente el mismo archivo (hasta la próxima vez que se implemente algo nuevo primero solo en beta). Quedan en vivo para todos: movimientos editables como actividad deshacible, evaluación de Google Calendar, el Mapa de Gastos (estaba roto, ya arreglado), los 3 fixes de signo del Dashboard, el filtro \"Meses con pendiente de pago\" en tarjetas, el aviso de deudas incluyendo lo que tú debes, y el resto de mejoras acumuladas en beta esta temporada (ver el historial debajo para el detalle de cada una)."
+  ]
+ },
  {
   "v": "v1.179.0",
   "fecha": "13/12/26",
