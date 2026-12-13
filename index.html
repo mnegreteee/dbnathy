@@ -4686,9 +4686,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.1';
-const APP_VERSION_DATE = '13/12/26 - 12:04'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🐛 Fix: el filtro de periodo "Meses con pendiente de pago" del Resumen Global ahora respeta el "Ver" elegido (Total/Solo yo/Reponen) — antes seguía mostrando meses con deuda S/ 0.00 cuando lo único pendiente ese mes era de la otra vista.';
+const APP_VERSION = 'v1.183.2';
+const APP_VERSION_DATE = '13/12/26 - 12:08'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '✅ El filtro "Ver" del Resumen Global de Tarjetas ahora dice "Total / Mi deuda / A reponer" (antes "Total / Solo yo / Reponen").';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -20362,7 +20362,7 @@ function tcGlobalRenderFiltro(todas){
   // nunca hay nada que separar, no tiene sentido mostrar el selector.
   const hayRepos=(state.cuotasReposicion||[]).length>0;
   const vistaChip=(act,label,v)=>`<button type="button" onclick="tcGlobalVistaSet('${v}')" style="display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;font-size:11px;cursor:pointer;font-family:inherit;border:1px solid ${act?'var(--accent)':'var(--border)'};background:${act?'rgba(128,128,160,.18)':'transparent'};color:${act?'var(--text)':'var(--text3)'}">${label}</button>`;
-  const vistaHtml=!hayRepos?'':('<span style="font-size:11px;color:var(--text3)">Ver:</span>'+vistaChip(tcGlobalVista==='total','Total','total')+vistaChip(tcGlobalVista==='mio','Solo yo','mio')+vistaChip(tcGlobalVista==='reponen','Reponen','reponen'));
+  const vistaHtml=!hayRepos?'':('<span style="font-size:11px;color:var(--text3)">Ver:</span>'+vistaChip(tcGlobalVista==='total','Total','total')+vistaChip(tcGlobalVista==='mio','Mi deuda','mio')+vistaChip(tcGlobalVista==='reponen','A reponer','reponen'));
   const rangoOpts=TC_GLOBAL_RANGO_OPC.map(([v,l])=>`<option value="${v}"${tcGlobalRango===v?' selected':''}>${l}</option>`).join('');
   box.innerHTML=chipsHtml+`<span style="flex:1"></span>`+vistaHtml+`<span style="font-size:11px;color:var(--text3)">Periodo:</span><select id="tc-global-rango-sel" onchange="tcGlobalRangoSet(this.value)" aria-label="Periodo">${rangoOpts}</select>`;
 }
@@ -20373,7 +20373,7 @@ function renderTCGlobal(){
   tcGlobalRenderFiltro(todasTarjetas);
   const tarjetas=tcGlobalSel.size?todasTarjetas.filter(t=>tcGlobalSel.has(t.id)):todasTarjetas;
   const _tt=document.getElementById('tc-global-title');
-  const vistaSufijo=tcGlobalVista==='mio'?' (solo tu parte)':(tcGlobalVista==='reponen'?' (solo lo que te reponen)':'');
+  const vistaSufijo=tcGlobalVista==='mio'?' (mi deuda)':(tcGlobalVista==='reponen'?' (a reponer)':'');
   if(_tt) _tt.textContent=(tcGlobalSel.size?('Resumen — '+tarjetas.map(tcxTarjetaLabel).join(' + ')):'Resumen Global — Todas las Tarjetas')+vistaSufijo;
   if(!tarjetas.length){
     tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin tarjetas registradas.</td></tr>';
@@ -34094,6 +34094,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.2",
+  "fecha": "13/12/26",
+  "cambios": [
+   "✅ El filtro \"Ver\" del Resumen Global de Tarjetas ahora dice \"Total / Mi deuda / A reponer\" (antes \"Total / Solo yo / Reponen\"), por claridad."
+  ]
+ },
  {
   "v": "v1.183.1",
   "fecha": "13/12/26",
