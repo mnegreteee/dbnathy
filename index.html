@@ -3542,6 +3542,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
   <div class="month-nav" style="margin-bottom:6px">
     <h1>🚗 Auto</h1>
     <button class="config-action-btn neutral" style="font-size:11px;padding:5px 12px" onclick="abrirCostoAnualAuto()" title="Combustible + mantenimiento + cuota + SOAT/seguro, sumado por año">📊 Costo real anual</button>
+    <button class="config-action-btn neutral" style="font-size:11px;padding:5px 12px" onclick="exportarCombustibleExcel()" title="Descargar un Excel con todas las recargas de GLP y gasolina">⬇ Exportar Excel</button>
   </div>
 
   <div class="auto-tabs" id="auto-tabs"></div>
@@ -4440,9 +4441,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.158.0';
-const APP_VERSION_DATE = '12/12/26 - 21:55'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🏁 Nueva opción en Deudas Mayores: "Liquidar deuda (pago único)" — para cuando pagas TODO de una sola vez en el banco (no cuota por cuota); descuenta el monto real de la cuenta que elijas, lo registra como gasto, y se puede deshacer desde el historial o desde Actividad Reciente.';
+const APP_VERSION = 'v1.159.0';
+const APP_VERSION_DATE = '12/12/26 - 22:00'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '📷📊 Ahora puedes descargar como imagen o Excel: el historial de cualquier Pago/Ingreso Frecuente, el aporte a una Meta Grande, una Deuda personal (💰 Deudas) y un Servicio compartido — para mandárselo a alguien fuera de la app. También nuevo: "⬇ Exportar Excel" en Auto → Combustible con todas tus recargas de GLP/GNV y gasolina.';
 
 // ══════════════════════════════════════════════════════
 //  CONSTANTS & STATE
@@ -14370,6 +14371,37 @@ function getServiceDef(id,y,mo){
   const all=getAllServices(y,mo);
   return all[id]||null;
 }
+function compartirServicioExport_(sid){
+  const svc=getServiceDef(sid,state.currentYear,state.currentMonth);
+  if(!svc) return null;
+  let paidTotal=0,paidCount=0;
+  const filas=svc.people.map(p=>{
+    const key=paymentKey(sid,p.id);
+    const paid=!!(state.payments&&state.payments[key]);
+    if(paid){paidTotal+=svc.pricePerPerson;paidCount++;}
+    let detalle=null;
+    if(paid){
+      const mv=(state.movimientos||[]).find(x=>x.id==='srv-'+key);
+      if(mv&&mv.date) detalle='Pagó el '+mv.date.slice(8,10)+'/'+mv.date.slice(5,7)+'/'+mv.date.slice(0,4)+(mv.mesServicio?' (adelanto de '+(MONTHS[parseInt(mv.mesServicio.slice(5,7),10)-1]||'')+')':'');
+    }
+    return {label:(p.avatar?p.avatar+' ':'')+p.name, estado:(paid?'✅ ':'❌ ')+fmtS(svc.pricePerPerson), color:paid?'#3ec96e':'#f05c5c', detalle};
+  });
+  const pend=(svc.people.length-paidCount)*svc.pricePerPerson;
+  const resumen=`${paidCount} de ${svc.people.length} pagaron · Cobrado ${fmtS(paidTotal)} · Pendiente ${fmtS(pend)} · Día ${svc.payDay||9} de cada mes`;
+  return {titulo:(svc.icon||'📡')+' '+svc.name+' — '+MONTHS[state.currentMonth]+' '+state.currentYear, resumen, filas};
+}
+function compartirServicioImagen(sid){
+  const data=compartirServicioExport_(sid);
+  if(!data){toast('Servicio no encontrado');return;}
+  window._pfHistorialExport=data;
+  exportarPFHistorialImagen();
+}
+async function compartirServicioExcel(sid){
+  const data=compartirServicioExport_(sid);
+  if(!data){toast('Servicio no encontrado');return;}
+  window._pfHistorialExport=data;
+  await exportarPFHistorialExcel();
+}
 
 function saveServicesForMonth(svcs){
   if(!state.serviciosByMonth) state.serviciosByMonth={};
@@ -14423,7 +14455,7 @@ function renderServicios(){
       return`<div class="person-row"><div class="person-info"><div class="person-avatar" style="background:${paid?'var(--green-bg)':'var(--red-bg)'}">${p.avatar||'👤'}</div><div><div class="person-name">${escapeHtml(p.name)}</div><div class="person-amount">${M(fmtS(svc.pricePerPerson))}/mes${(()=>{ if(!paid) return ''; const mv=(state.movimientos||[]).find(x=>x.id==='srv-'+key); return mv&&mv.mesServicio&&mv.date?' · pagó el '+mv.date.slice(8,10)+'/'+mv.date.slice(5,7):''; })()}</div></div></div><button class="pay-btn ${paid?'paid':'unpaid'}" onclick="togglePayment('${sid}','${p.id}')">${paid?'✓ Pagó':'✕ Debe'}</button></div>`;
     }).join('');
     const pend=(svc.people.length-paidCount)*svc.pricePerPerson;
-    grid.innerHTML+=`<div class="srv-card" id="srv-card-${sid}"><div class="srv-header-actions"><div style="display:flex;align-items:center;gap:9px"><span style="font-size:22px">${svc.icon||'📡'}</span><div><div class="srv-title">${escapeHtml(svc.name)}</div><div class="srv-sub">${M(fmtS(svc.pricePerPerson))}/persona · Día ${svc.payDay||9} · ${svc.account||'BBVA'}</div></div></div><div style="display:flex;gap:5px"><button class="srv-edit-btn" onclick="openEditService('${sid}')">✏️</button><button class="srv-edit-btn" style="color:var(--red)" onclick="deleteService('${sid}')">🗑</button></div></div>${ph}<div class="srv-summary"><div><div class="srv-total-label">Cobrado</div><div class="srv-total-val">${M(fmtS(paidTotal))}</div></div><div style="text-align:right"><div class="srv-total-label">Pendiente</div><div style="font-family:var(--mono);font-size:14px;font-weight:500;color:${pend>0?'var(--red)':'var(--text3)'}">${M(fmtS(pend))}</div></div></div></div>`;
+    grid.innerHTML+=`<div class="srv-card" id="srv-card-${sid}"><div class="srv-header-actions"><div style="display:flex;align-items:center;gap:9px"><span style="font-size:22px">${svc.icon||'📡'}</span><div><div class="srv-title">${escapeHtml(svc.name)}</div><div class="srv-sub">${M(fmtS(svc.pricePerPerson))}/persona · Día ${svc.payDay||9} · ${svc.account||'BBVA'}</div></div></div><div style="display:flex;gap:5px"><button class="srv-edit-btn" title="Compartir como imagen" onclick="compartirServicioImagen('${sid}')">📷</button><button class="srv-edit-btn" title="Compartir como Excel" onclick="compartirServicioExcel('${sid}')">📊</button><button class="srv-edit-btn" onclick="openEditService('${sid}')">✏️</button><button class="srv-edit-btn" style="color:var(--red)" onclick="deleteService('${sid}')">🗑</button></div></div>${ph}<div class="srv-summary"><div><div class="srv-total-label">Cobrado</div><div class="srv-total-val">${M(fmtS(paidTotal))}</div></div><div style="text-align:right"><div class="srv-total-label">Pendiente</div><div style="font-family:var(--mono);font-size:14px;font-weight:500;color:${pend>0?'var(--red)':'var(--text3)'}">${M(fmtS(pend))}</div></div></div></div>`;
   });
 }
 function openNewServiceModal(){
@@ -24026,35 +24058,49 @@ function openPFHistorial(id){
     // corresponde a la fecha exacta configurada (ej. SOAT: 28 de julio).
     const hoy=new Date();
     const anioOrigen=pf.fechaAnual?new Date(pf.fechaAnual+'T12:00:00').getFullYear():hoy.getFullYear();
+    // Si hay un ciclo registrado para un año MÁS ADELANTE (pagado por
+    // adelantado), la ventana de 6 años se extiende hasta ese año en vez de
+    // cortarse siempre en el año actual.
+    let ancAnio=hoy.getFullYear();
+    Object.keys(registrados).forEach(k=>{
+      if(/^\d{4}$/.test(k)){ const y2=parseInt(k,10); if(y2>ancAnio) ancAnio=y2; }
+    });
     const anios=[];
-    for(let i=0;i<6;i++) anios.push(hoy.getFullYear()-i);
+    for(let i=0;i<6;i++) anios.push(ancAnio-i);
     let pagadosCount=0, aplicablesCount=0;
+    const filas=[];
     const rows=anios.map(y=>{
       const reg=registrados[String(y)];
       const label='Ciclo '+y;
       const esAntesDeCrear=y<anioOrigen;
       if(reg){
         pagadosCount++; aplicablesCount++;
+        const estado=`✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}`;
+        filas.push({label,estado,color:'#3ec96e',detalle:null});
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:12px">${label}</span>
-          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}</span>
+          <span style="font-size:12px;color:var(--green)">${estado}</span>
         </div>`;
       } else if(esAntesDeCrear){
+        filas.push({label,estado:'— No aplica',color:'#5c5d67',detalle:null});
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:12px;color:var(--text3)">${label}</span>
           <span style="font-size:12px;color:var(--text3)">— No aplica</span>
         </div>`;
       } else {
         aplicablesCount++;
+        filas.push({label,estado:'❌ Sin registrar',color:'#f05c5c',detalle:null});
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:12px;color:var(--text3)">${label}</span>
           <span style="font-size:12px;color:var(--red)">❌ Sin registrar</span>
         </div>`;
       }
     }).join('');
-    document.getElementById('pf-historial-summary').textContent=`${pagadosCount} de ${aplicablesCount} ciclos registrados (desde ${anioOrigen}, últimos 6 años)`;
+    const resumen1=`${pagadosCount} de ${aplicablesCount} ciclos registrados (desde ${anioOrigen}, últimos 6 años)`;
+    document.getElementById('pf-historial-summary').textContent=resumen1;
     document.getElementById('pf-historial-list').innerHTML=rows;
     document.getElementById('pf-historial-overlay').classList.add('open');
+    window._pfHistorialExport={titulo:document.getElementById('pf-historial-title').textContent, resumen:resumen1, filas};
     return;
   }
 
@@ -24065,13 +24111,24 @@ function openPFHistorial(id){
     // siquiera aplican.
     const mesesConfig=(pf.meses||[]).slice().sort((a,b)=>a-b);
     const hoyS=new Date();
+    // Si hay un ciclo registrado para un mes-año MÁS ADELANTE (pagado por
+    // adelantado), la ventana se extiende hasta ese ciclo en vez de
+    // cortarse siempre en el ciclo actual.
+    let ancYs=hoyS.getFullYear(), ancMs=hoyS.getMonth()+1;
+    Object.keys(registrados).forEach(k=>{
+      const mAd=k.match(/^(\d{4})-(\d{2})$/);
+      if(!mAd) return;
+      const y2=parseInt(mAd[1],10), m2=parseInt(mAd[2],10);
+      if(y2>ancYs || (y2===ancYs && m2>ancMs)){ ancYs=y2; ancMs=m2; }
+    });
     const ciclos=[];
-    let cursorY=hoyS.getFullYear(), cursorM=hoyS.getMonth()+1;
+    let cursorY=ancYs, cursorM=ancMs;
     for(let safety=0; safety<240 && ciclos.length<6; safety++){
       if(mesesConfig.includes(cursorM)) ciclos.push({y:cursorY,m:cursorM});
       cursorM--; if(cursorM<1){cursorM=12;cursorY--;}
     }
     let pagadosCount=0, aplicablesCount=0;
+    const filas=[];
     const rows=ciclos.map(({y,m})=>{
       const key=y+'-'+String(m).padStart(2,'0');
       const reg=registrados[key];
@@ -24079,19 +24136,24 @@ function openPFHistorial(id){
       aplicablesCount++;
       if(reg){
         pagadosCount++;
+        const estado=`✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}`;
+        filas.push({label,estado,color:'#3ec96e',detalle:null});
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:12px">${label}</span>
-          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}</span>
+          <span style="font-size:12px;color:var(--green)">${estado}</span>
         </div>`;
       }
+      filas.push({label,estado:'❌ Sin registrar',color:'#f05c5c',detalle:null});
       return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:12px;color:var(--text3)">${label}</span>
           <span style="font-size:12px;color:var(--red)">❌ Sin registrar</span>
         </div>`;
     }).join('');
-    document.getElementById('pf-historial-summary').textContent=`${pagadosCount} de ${aplicablesCount} ciclos registrados (últimos ${ciclos.length})`;
+    const resumen2=`${pagadosCount} de ${aplicablesCount} ciclos registrados (últimos ${ciclos.length})`;
+    document.getElementById('pf-historial-summary').textContent=resumen2;
     document.getElementById('pf-historial-list').innerHTML=rows||'<div style="font-size:11px;color:var(--text3)">Configura al menos un mes para ver el historial.</div>';
     document.getElementById('pf-historial-overlay').classList.add('open');
+    window._pfHistorialExport=rows?{titulo:document.getElementById('pf-historial-title').textContent, resumen:resumen2, filas}:null;
     return;
   }
 
@@ -24109,39 +24171,57 @@ function openPFHistorial(id){
   }
 
   const hoy=new Date();
+  // La ventana de 12 meses normalmente termina en el mes actual, pero si hay
+  // un pago registrado para un mes MÁS ADELANTE (pagado por adelantado), se
+  // extiende hasta ese mes.
+  let ancY=hoy.getFullYear(), ancM=hoy.getMonth();
+  Object.keys(registrados).forEach(key=>{
+    const mAd=key.match(/^(\d{4})-(\d{2})$/);
+    if(!mAd) return;
+    const yAd=parseInt(mAd[1],10), moAd=parseInt(mAd[2],10)-1;
+    if(yAd>ancY || (yAd===ancY && moAd>ancM)){ ancY=yAd; ancM=moAd; }
+  });
   const meses=[];
   for(let i=0;i<12;i++){
-    let y=hoy.getFullYear(), m=hoy.getMonth()-i;
+    let y=ancY, m=ancM-i;
     while(m<0){m+=12;y--;}
     meses.push({y,m,key:y+'-'+String(m+1).padStart(2,'0')});
   }
 
   let pagadosCount=0, aplicablesCount=0;
+  const filas=[];
   const rows=meses.map(({y,m,key})=>{
     const reg=registrados[key];
     const label=MONTHS[m]+' '+y;
     const esAntesDeCrear=creadoDate && (y<creadoDate.getFullYear() || (y===creadoDate.getFullYear() && m<creadoDate.getMonth()));
     if(reg){
       pagadosCount++; aplicablesCount++;
+      const detalleTxt = (reg.deducciones && reg.deducciones.length)
+        ? `Base ${sym} ${numFmtSigned(reg.montoBase,2)} − ${reg.deducciones.map(d=>`${d.concepto} (${sym} ${numFmtSigned(d.monto,2)}${d.fecha?' · '+fmtFechaCorta(d.fecha):''})`).join(', ')}`
+        : null;
       const desglose = (reg.deducciones && reg.deducciones.length)
         ? `<div style="font-size:10px;color:var(--text3);margin-top:3px;padding-left:2px">
             Base ${sym} ${numFmtSigned(reg.montoBase,2)} − ${reg.deducciones.map(d=>`${escapeHtml(d.concepto)} (${sym} ${numFmtSigned(d.monto,2)}${d.fecha?' · '+fmtFechaCorta(d.fecha):''})`).join(', ')}
           </div>`
         : '';
+      const estado=`✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}`;
+      filas.push({label,estado,color:'#3ec96e',detalle:detalleTxt});
       return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
         <div style="display:flex;align-items:center;justify-content:space-between">
           <span style="font-size:12px">${label}</span>
-          <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(reg.monto,2)}${reg.fecha?' ('+fmtFechaCorta(reg.fecha)+')':''}</span>
+          <span style="font-size:12px;color:var(--green)">${estado}</span>
         </div>
         ${desglose}
       </div>`;
     } else if(esAntesDeCrear){
+      filas.push({label,estado:'— No aplica',color:'#5c5d67',detalle:null});
       return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
         <span style="font-size:12px;color:var(--text3)">${label}</span>
         <span style="font-size:12px;color:var(--text3)">— No aplica</span>
       </div>`;
     } else {
       aplicablesCount++;
+      filas.push({label,estado:'❌ Sin registrar',color:'#f05c5c',detalle:null});
       return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
         <span style="font-size:12px;color:var(--text3)">${label}</span>
         <span style="font-size:12px;color:var(--red)">❌ Sin registrar</span>
@@ -24149,9 +24229,11 @@ function openPFHistorial(id){
     }
   }).join('');
 
-  document.getElementById('pf-historial-summary').textContent=`${pagadosCount} de ${aplicablesCount} meses pagados (desde que se configuró, últimos 12 meses)`;
+  const resumen3=`${pagadosCount} de ${aplicablesCount} meses pagados (desde que se configuró, últimos 12 meses)`;
+  document.getElementById('pf-historial-summary').textContent=resumen3;
   document.getElementById('pf-historial-list').innerHTML=rows;
   document.getElementById('pf-historial-overlay').classList.add('open');
+  window._pfHistorialExport={titulo:document.getElementById('pf-historial-title').textContent, resumen:resumen3, filas};
 }
 function closePFHistorial(){
   document.getElementById('pf-historial-overlay').classList.remove('open');
@@ -24175,24 +24257,112 @@ function openMetaHistorial(id){
     meses.push({y,mo});
   }
   let pagadosCount=0;
+  const filas=[];
   const rows=meses.map(({y,mo})=>{
     const label=MONTHS[mo]+' '+y;
     const total=totalAportadoEnMes(m.cuentaVinculada,y,mo);
     if(total>0){
       pagadosCount++;
+      const estado=`✅ ${sym} ${numFmtSigned(total,2)}`;
+      filas.push({label,estado,color:'#3ec96e',detalle:null});
       return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
         <span style="font-size:12px">${label}</span>
-        <span style="font-size:12px;color:var(--green)">✅ ${sym} ${numFmtSigned(total,2)}</span>
+        <span style="font-size:12px;color:var(--green)">${estado}</span>
       </div>`;
     }
+    filas.push({label,estado:'❌ Sin transferencia',color:'#f05c5c',detalle:null});
     return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
       <span style="font-size:12px;color:var(--text3)">${label}</span>
       <span style="font-size:12px;color:var(--red)">❌ Sin transferencia</span>
     </div>`;
   }).join('');
-  document.getElementById('pf-historial-summary').textContent=`${pagadosCount} de 12 meses con aporte (últimos 12 meses)`;
+  const resumen4=`${pagadosCount} de 12 meses con aporte (últimos 12 meses)`;
+  document.getElementById('pf-historial-summary').textContent=resumen4;
   document.getElementById('pf-historial-list').innerHTML=rows;
   document.getElementById('pf-historial-overlay').classList.add('open');
+  window._pfHistorialExport={titulo:document.getElementById('pf-historial-title').textContent, resumen:resumen4, filas};
+}
+
+// ── Exportar el historial del modal "📅 Historial" (Pagos/Ingresos
+// Frecuentes y aportes de Meta Grande) como imagen o Excel — pensado para
+// compartir con alguien fuera de la app (ej. mostrarle a la persona a la
+// que le pagas la Cochera que ya se descontó de otros gastos y por eso no
+// le toca cobrar este mes). Ambas funciones leen SIEMPRE de
+// window._pfHistorialExport, que cada openXHistorial() deja listo con los
+// mismos datos que ya se ven en pantalla — nunca vuelven a calcular nada
+// por su cuenta, así lo que se descarga es exactamente lo que se ve.
+function pfHistorialPartirLineas_(ctx, texto, maxAncho){
+  const palabras=texto.split(' ');
+  const lineas=[]; let actual='';
+  palabras.forEach(w=>{
+    const prueba=actual?actual+' '+w:w;
+    if(ctx.measureText(prueba).width>maxAncho && actual){ lineas.push(actual); actual=w; }
+    else actual=prueba;
+  });
+  if(actual) lineas.push(actual);
+  return lineas;
+}
+function exportarPFHistorialImagen(){
+  const data=window._pfHistorialExport;
+  if(!data || !data.filas || !data.filas.length){ toast('No hay nada que exportar todavía'); return; }
+  const accent = localStorage.getItem('miguel_mf_accent') || '#5b8def';
+  const W=680, PAD=24, FONT="-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+  const tmp=document.createElement('canvas'), tctx=tmp.getContext('2d');
+  tctx.font='11px '+FONT;
+  const detalleLineas=data.filas.map(f=>f.detalle?pfHistorialPartirLineas_(tctx,f.detalle,W-PAD*2):[]);
+  let y=86;
+  const filaTops=[];
+  data.filas.forEach((f,i)=>{
+    filaTops.push(y);
+    y+=22+detalleLineas[i].length*14+10;
+  });
+  y+=28;
+  const H=Math.ceil(y);
+  const canvas=document.createElement('canvas');
+  canvas.width=W*2; canvas.height=H*2;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(2,2);
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=accent; ctx.fillRect(0,0,W,54);
+  ctx.fillStyle='#ffffff'; ctx.font="bold 18px "+FONT;
+  ctx.fillText(data.titulo, PAD, 34);
+  ctx.fillStyle='#666666'; ctx.font='12px '+FONT;
+  ctx.fillText(data.resumen, PAD, 72);
+  data.filas.forEach((f,i)=>{
+    const yy=filaTops[i]+14;
+    ctx.fillStyle='#222222'; ctx.font='13px '+FONT;
+    ctx.fillText(f.label, PAD, yy);
+    ctx.fillStyle=f.color||'#222222'; ctx.font='bold 13px '+FONT;
+    ctx.textAlign='right';
+    ctx.fillText(f.estado, W-PAD, yy);
+    ctx.textAlign='left';
+    if(detalleLineas[i].length){
+      ctx.fillStyle='#888888'; ctx.font='11px '+FONT;
+      detalleLineas[i].forEach((ln,j)=>ctx.fillText(ln, PAD, yy+16+j*14));
+    }
+    const bottom=filaTops[i]+22+detalleLineas[i].length*14+4;
+    ctx.strokeStyle='#eeeeee'; ctx.beginPath(); ctx.moveTo(PAD,bottom); ctx.lineTo(W-PAD,bottom); ctx.stroke();
+  });
+  ctx.fillStyle='#aaaaaa'; ctx.font='10px '+FONT;
+  ctx.fillText('Generado el '+new Date().toLocaleDateString('es-PE')+' · DB Finance', PAD, H-14);
+  const a=document.createElement('a');
+  a.href=canvas.toDataURL('image/png',1.0);
+  a.download=(data.titulo.replace(/[^\p{L}\p{N} ]/gu,'').trim().replace(/\s+/g,'_')||'historial')+'.png';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Imagen descargada');
+}
+async function exportarPFHistorialExcel(){
+  const data=window._pfHistorialExport;
+  if(!data || !data.filas || !data.filas.length){ toast('No hay nada que exportar todavía'); return; }
+  await cargarLibsPesadas();
+  if(typeof XLSX==='undefined'){ toast('No se pudo cargar Excel, intenta de nuevo'); return; }
+  const aoa=[[data.titulo],[data.resumen],[],['Periodo','Estado','Detalle']];
+  data.filas.forEach(f=>aoa.push([f.label, f.estado, f.detalle||'']));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:16},{wch:22},{wch:70}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Historial');
+  XLSX.writeFile(wb,(data.titulo.replace(/[^\p{L}\p{N} ]/gu,'').trim().replace(/\s+/g,'_')||'historial')+'.xlsx');
 }
 
 
@@ -24312,9 +24482,52 @@ function renderDeudas(){
         ${(esAcumulativa&&!isPaid)?`<button class="config-action-btn neutral" style="font-size:11px;padding:4px 10px" onclick="openDeudaItemModal('${d.id}')">+ Agregar gasto</button>`:''}
         <button class="config-action-btn neutral" style="font-size:11px;padding:4px 10px" onclick="openDeudaModal('${d.id}')">✏ Editar</button>
         ${isPaid?`<button class="config-action-btn neutral" style="font-size:11px;padding:4px 10px" onclick="revertDeudaPago('${d.id}')">↩ Revertir ${esYoDebo?'pago':'cobro'}</button>`:''}
+        <button class="config-action-btn neutral" style="font-size:11px;padding:4px 10px" title="Compartir como imagen" onclick="compartirDeudaImagen('${d.id}')">📷</button>
+        <button class="config-action-btn neutral" style="font-size:11px;padding:4px 10px" title="Compartir como Excel" onclick="compartirDeudaExcel('${d.id}')">📊</button>
       </div>
     </div>`;
   }).join('');
+}
+// ── Compartir una deuda personal (imagen/Excel) — reusa el MISMO motor de
+// exportarPFHistorialImagen()/Excel() (window._pfHistorialExport). Pensado
+// para mandarle a la persona el "recibo" de lo que debe/le debes — si es
+// acumulativa, detalla cada gasto que la fue formando.
+function compartirDeudaExport_(id){
+  const d=(state.deudas||[]).find(x=>x.id===id);
+  if(!d) return null;
+  const sym=d.currency==='USD'?'$':'S/';
+  const fmtAmt=v=>sym+' '+Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  const esYoDebo=d.direccion==='yo_debo';
+  const isPaid=d.status==='pagado';
+  const fechaCorta=iso=>iso?new Date(iso+'T12:00:00').toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit',year:'2-digit'}):'';
+  let filas;
+  if(Array.isArray(d.items)&&d.items.length){
+    filas=d.items.slice().sort((a,b)=>new Date(a.fecha)-new Date(b.fecha)).map(it=>({
+      label:fechaCorta(it.fecha),
+      estado:(it.monto<0?'− ':'+ ')+fmtAmt(it.monto),
+      color: it.monto<0?'#3ec96e':'#5c5d67',
+      detalle:it.desc||null,
+    }));
+  } else {
+    filas=[{label:fechaCorta(d.fecha), estado:fmtAmt(d.monto), color:'#5c5d67', detalle:d.nota||null}];
+  }
+  const estadoTxt=isPaid
+    ? `✅ ${esYoDebo?'Pagado':'Cobrado'} el ${fechaCorta(d.fechaPago)}`
+    : '⏳ Pendiente';
+  const resumen=`${esYoDebo?'Yo le debo a':'Me debe'} ${d.nombre} · Total ${fmtAmt(d.monto)} · ${estadoTxt}`;
+  return {titulo:'🤝 '+d.nombre, resumen, filas};
+}
+function compartirDeudaImagen(id){
+  const data=compartirDeudaExport_(id);
+  if(!data){toast('Deuda no encontrada');return;}
+  window._pfHistorialExport=data;
+  exportarPFHistorialImagen();
+}
+async function compartirDeudaExcel(id){
+  const data=compartirDeudaExport_(id);
+  if(!data){toast('Deuda no encontrada');return;}
+  window._pfHistorialExport=data;
+  await exportarPFHistorialExcel();
 }
 
 function setDeudaFilter(f){
@@ -25748,6 +25961,56 @@ function computeFuelRows(rows){
     } else r.pxgVar=null;
     return r;
   });
+}
+
+function exportarCombustibleExcel(){
+  if(typeof XLSX==='undefined'){ alert('No se pudo cargar la librería de Excel. Revisa tu conexión e intenta de nuevo.'); return; }
+  const lite=(typeof APP_LITE!=='undefined' && APP_LITE);
+  const serial=iso=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||'')); if(!m) return ''; return (Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(1899,11,30))/86400000; };
+  const num=(v,dec)=>{ const n=parseFloat(v); if(v===''||v===null||v===undefined||isNaN(n)) return ''; return dec===undefined?n:Math.round(n*Math.pow(10,dec))/Math.pow(10,dec); };
+  const gastoTxt=r=>{ const g=r.gastoRegistrado; if(!g) return 'Sin registrar';
+    if(g.tipo==='cuenta') return 'Cuenta: '+(typeof accLabel==='function'?accLabel(g.cuenta||''):(g.cuenta||''));
+    if(g.tipo==='tarjeta'){ const t=getTarjeta(g.tarjetaId); return 'Tarjeta: '+(t?(t.banco+(t.cat?' '+t.cat:'')):''); }
+    return 'Registrado aparte'; };
+  const hoja=(key, esGas)=>{
+    const gnv=!esGas && fuelEtq('glp')==='GNV';
+    const cab=['F. INICIAL','F. FINAL','KM INICIAL','KM FINAL','KM USADO','DÍAS','KM DIARIOS',
+      gnv?'M3':'GALONES', gnv?'KM/M3':'KXG', gnv?'PXM3':'PXG', gnv?'PRECIO SOLO GNV':'PRECIO', 'MONTO DIARIO'];
+    if(gnv) cab.push('RECAUDO','GNV + RECAUDO');
+    cab.push('% PRECIO','RENDIMIENTO','GASTO');
+    const rows=computeFuelRows(autoFA(key));
+    const data=[cab];
+    let tKm=0,tCant=0,tTot=0,tRec=0;
+    rows.forEach(r=>{
+      const fila=[serial(r.fInicial), serial(r.fFinal), num(r.kmInicial), num(r.kmFinal), r.kmUsado!==null?r.kmUsado:'', r.dt!==null?r.dt:'',
+        r.kmDiarios!==null?num(r.kmDiarios,1):'', num(r.galones,3), r.kxg!==null?num(r.kxg,2):'', num(r.pxg,4), r.totalGlp!==null?num(r.totalGlp,2):'',
+        r.montoDiario!==null?num(r.montoDiario,2):''];
+      if(gnv) fila.push(r.recaudo>0?num(r.recaudo,2):0, r.totalPagado!==null?num(r.totalPagado,2):'');
+      fila.push(r.pxgVar!==null?num(r.pxgVar,1):'', r.sinRendimiento?'NO':'SI', gastoTxt(r));
+      data.push(fila);
+      if(r.kmUsado!==null&&r.kmUsado>0) tKm+=r.kmUsado;
+      tCant+=parseFloat(r.galones)||0; tTot+=r.totalGlp||0; if(gnv) tRec+=r.recaudo||0;
+    });
+    if(rows.length){
+      const tot=['TOTAL','','','',tKm,'','',num(tCant,3),'','',num(tTot,2),''];
+      if(gnv) tot.push(num(tRec,2), num(tTot+tRec,2));
+      tot.push('','','');
+      data.push([]); data.push(tot);
+    }
+    const ws=XLSX.utils.aoa_to_sheet(data);
+    // Las 2 primeras columnas son fechas (número de serie de Excel) → formato dd/mm/aaaa
+    for(let R=1;R<data.length;R++) for(let C=0;C<2;C++){ const a=XLSX.utils.encode_cell({r:R,c:C}); if(ws[a]&&ws[a].t==='n') ws[a].z='dd/mm/yyyy'; }
+    ws['!cols']=cab.map(c=>({wch:Math.max(10, c.length+2)}));
+    if(ws['!cols'][cab.length-1]) ws['!cols'][cab.length-1].wch=24;
+    return {ws, n:rows.length};
+  };
+  const wb=XLSX.utils.book_new();
+  const a=hoja('combustibleGlp', false), b=hoja('combustibleGas', true);
+  if(!a.n && !b.n){ alert('Todavía no hay recargas para exportar.'); return; }
+  XLSX.utils.book_append_sheet(wb, a.ws, fuelEtq('glp'));
+  XLSX.utils.book_append_sheet(wb, b.ws, fuelEtq('gas'));
+  XLSX.writeFile(wb, 'combustible_'+todayLocalISO()+'.xlsx');
+  toast(`Excel descargado: ${a.n} recarga${a.n===1?'':'s'} de ${fuelEtq('glp')} y ${b.n} de ${fuelEtq('gas').toLowerCase()}`);
 }
 
 // ── RENDER ────────────────────────────────────────────
@@ -31988,6 +32251,14 @@ function seedDemo(){
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
  {
+  "v": "v1.159.0",
+  "fecha": "12/12/26",
+  "cambios": [
+   "📷📊 Nuevo: botones \"Compartir como imagen\" y \"Compartir como Excel\" en el historial de cualquier Pago/Ingreso Frecuente (modal \"📅 Historial\"), en el aporte a una Meta Grande, en cada Deuda personal (💰 Deudas) y en cada Servicio compartido — para mandarle a alguien el resumen sin que tenga que entrar a la app.",
+   "⬇ Nuevo botón \"Exportar Excel\" en Auto → Combustible: descarga un Excel con todas las recargas de GLP/GNV y gasolina (fechas, kilometraje, rendimiento y gasto)."
+  ]
+ },
+ {
   "v": "v1.158.0",
   "fecha": "12/12/26",
   "cambios": [
@@ -35389,7 +35660,11 @@ if(state.projGoals){
 <div class="modal-overlay" id="pf-historial-overlay" onclick="if(event.target===this)confirmAndClose(this,'closePFHistorial')">
   <div class="modal" style="width:420px;max-height:85vh;overflow-y:auto">
     <div class="modal-title"><span id="pf-historial-title">Historial de pagos</span><button class="modal-close" onclick="closePFHistorial()">✕</button></div>
-    <div id="pf-historial-summary" style="font-size:11px;color:var(--text3);margin-bottom:12px"></div>
+    <div id="pf-historial-summary" style="font-size:11px;color:var(--text3);margin-bottom:8px"></div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn" style="flex:1;font-size:12px;padding:6px 10px" onclick="exportarPFHistorialImagen()">📷 Imagen</button>
+      <button class="btn" style="flex:1;font-size:12px;padding:6px 10px" onclick="exportarPFHistorialExcel()">📊 Excel</button>
+    </div>
     <div id="pf-historial-list"></div>
   </div>
 </div>
