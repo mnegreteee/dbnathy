@@ -4679,9 +4679,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.177.0';
-const APP_VERSION_DATE = '13/12/26 - 00:43'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA — "Ingresos pendientes" en Proyección de cierre ahora SÍ cuenta los ingresos frecuentes pendientes que van directo a una cuenta de Ahorro (ej. una reposición que te deposita en Ahorro Soles), no solo los que van a Disponible. Los gastos que salen de una cuenta de Ahorro siguen sin afectar la proyección, igual que antes.';
+const APP_VERSION = 'v1.178.0';
+const APP_VERSION_DATE = '13/12/26 - 00:54'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA — Auditoría completa de signos/colores en el Dashboard: (1) el número grande de "Proyección de cierre" no mostraba el "-" cuando era negativo (el color sí se ponía rojo); (2) "Resumen del Año" (ahorro del año) no mostraba signo NI color rojo cuando el ahorro neto del año era negativo; (3) el Patrimonio en modo oculto (estilos difuminado/vidrio/barras) tampoco mostraba el signo. Los 3 ya muestran "-" y color rojo correctamente.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -21591,7 +21591,7 @@ function renderDashboard(){
   const pEl = document.getElementById('dash-patrimonio');
   if(pEl){
     if(hiddenMode){
-      pEl.textContent = M(fmtS(patrimonioCur));
+      pEl.textContent = M(fmtSS(patrimonioCur));
       _patrimonioUltimoValorAnimado = null; // para que anime de nuevo cuando se desoculte
     } else if(_patrimonioUltimoValorAnimado !== patrimonioCur){
       animarConteo(pEl, patrimonioCur, patrimonioCur>=0?'S/ ':'-S/ ');
@@ -24111,7 +24111,7 @@ function renderNuevosWidgetsDashboard(){
   const proyEl=document.getElementById('kpi-proyeccion-cierre');
   if(proyEl){
     const proy=calcularProyeccionCierre();
-    setValorToggleable(proyEl, fmtS(proy.proyeccionPen));
+    setValorToggleable(proyEl, fmtSS(proy.proyeccionPen));
     proyEl.style.color=proy.proyeccionPen>=0?'var(--accent)':'var(--red)';
   }
 
@@ -24216,7 +24216,8 @@ function renderNuevosWidgetsDashboard(){
       if(monedaDeCuenta(mv.account)==='USD' || aporteAhorroNeto(mv)===0) return false;
       return new Date(mv.date+'T12:00:00').getFullYear()===anioActual;
     }).reduce((s,mv)=>s+aporteAhorroNeto(mv),0);
-    setValorToggleable(anioEl, fmtS(totalAhorroAnio));
+    setValorToggleable(anioEl, fmtSS(totalAhorroAnio));
+    anioEl.style.color=totalAhorroAnio>=0?'':'var(--red)';
     document.getElementById('kpi-anio-sub').textContent=anioActual;
   }
 
@@ -34032,6 +34033,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.178.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "🔴 Dashboard: 3 widgets no mostraban el signo \"-\" (o ni siquiera el color rojo) cuando el valor era negativo — Proyección de cierre, Resumen del Año (ahorro) y Patrimonio en modo oculto difuminado/vidrio/barras. Ya se corrigieron los 3."
+  ]
+ },
  {
   "v": "v1.177.0",
   "fecha": "13/12/26",
