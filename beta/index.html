@@ -4679,9 +4679,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.173.0';
-const APP_VERSION_DATE = '13/12/26 - 00:17'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA — 2 arreglos menores de limpieza: (1) al borrar una categoría que tenía un presupuesto asignado, el presupuesto ya no queda huérfano; (2) al borrar una tarjeta, sus accesos rápidos (consumos frecuentes) vinculados se borran con ella en vez de quedar colgando. Ambos se pueden deshacer desde Actividad Reciente, igual que antes.';
+const APP_VERSION = 'v1.174.0';
+const APP_VERSION_DATE = '13/12/26 - 00:31'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA — arreglos de visualización: varios totales negativos (Proyección de cierre, Total Ahorros, y la fila de Ahorro Soles/Dólares/Disponible del Resumen Anual) se mostraban sin el signo "-" y en su color normal, como si fueran positivos. Ahora respetan el signo y se pintan en rojo cuando corresponde. También: si un error ocurría al cargar la página de Finanzas, podía dejar el Mapa de Gastos (y otras secciones) sin dibujarse sin avisar nada — ahora cada sección se arma por separado, así un fallo en una no bloquea a las demás.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -8576,9 +8576,19 @@ function showPage(name){
     }
   }
   if(name==='finanzas'){
-    renderSummaryCards();renderAccountsTables();
-    renderMovimientos();renderAnualTable();renderChart();updateTCDisplay();
-    checkNotifications();updateCatFilter();renderHeatmap();
+    // Cada una aislada con su propio try/catch — antes, si CUALQUIERA de
+    // estas lanzaba un error, todas las que venían después (incluido el Mapa
+    // de Gastos, el último de la lista) se quedaban sin ejecutar y sin
+    // avisar nada, aunque las de más arriba sí se vieran bien.
+    try{ renderSummaryCards(); }catch(e){ console.warn('Resumen omitido:', e&&e.message); }
+    try{ renderAccountsTables(); }catch(e){ console.warn('Tabla de cuentas omitida:', e&&e.message); }
+    try{ renderMovimientos(); }catch(e){ console.warn('Movimientos omitidos:', e&&e.message); }
+    try{ renderAnualTable(); }catch(e){ console.warn('Resumen anual omitido:', e&&e.message); }
+    try{ renderChart(); }catch(e){ console.warn('Gráfico omitido:', e&&e.message); }
+    try{ updateTCDisplay(); }catch(e){ console.warn('Tipo de cambio omitido:', e&&e.message); }
+    try{ checkNotifications(); }catch(e){ console.warn('Notificaciones omitidas:', e&&e.message); }
+    try{ updateCatFilter(); }catch(e){ console.warn('Filtro de categoría omitido:', e&&e.message); }
+    try{ renderHeatmap(); }catch(e){ console.warn('Mapa de gastos omitido:', e&&e.message); }
   }
   if(name==='dashboard')  renderDashboard();
   if(name==='gastos')     renderGastos();
@@ -9850,9 +9860,19 @@ function render(){
   // (incl. la tabla anual, que reconstruye saldos de los 12 meses) cuando el
   // usuario está viendo otra página, donde ese trabajo sería invisible.
   if(isPageActive('finanzas')){
-    renderSummaryCards();renderAccountsTables();
-    renderMovimientos();renderAnualTable();renderChart();updateTCDisplay();
-    checkNotifications();updateCatFilter();renderHeatmap();
+    // Cada una aislada con su propio try/catch — antes, si CUALQUIERA de
+    // estas lanzaba un error, todas las que venían después (incluido el Mapa
+    // de Gastos, el último de la lista) se quedaban sin ejecutar y sin
+    // avisar nada, aunque las de más arriba sí se vieran bien.
+    try{ renderSummaryCards(); }catch(e){ console.warn('Resumen omitido:', e&&e.message); }
+    try{ renderAccountsTables(); }catch(e){ console.warn('Tabla de cuentas omitida:', e&&e.message); }
+    try{ renderMovimientos(); }catch(e){ console.warn('Movimientos omitidos:', e&&e.message); }
+    try{ renderAnualTable(); }catch(e){ console.warn('Resumen anual omitido:', e&&e.message); }
+    try{ renderChart(); }catch(e){ console.warn('Gráfico omitido:', e&&e.message); }
+    try{ updateTCDisplay(); }catch(e){ console.warn('Tipo de cambio omitido:', e&&e.message); }
+    try{ checkNotifications(); }catch(e){ console.warn('Notificaciones omitidas:', e&&e.message); }
+    try{ updateCatFilter(); }catch(e){ console.warn('Filtro de categoría omitido:', e&&e.message); }
+    try{ renderHeatmap(); }catch(e){ console.warn('Mapa de gastos omitido:', e&&e.message); }
   }
   // Update whichever page is currently visible
   const active=isPageActive;
@@ -10344,12 +10364,18 @@ function renderSummaryCards(){
   const projCard=document.getElementById('sum-proyeccion-cierre');
   const projSub=document.getElementById('sum-proyeccion-sub');
   if(projCard){
+    // fmtS() siempre devuelve el valor absoluto y esta tarjeta no tenía
+    // NINGÚN color condicional (se quedaba con el celeste/azul por defecto
+    // de la clase CSS) — una proyección de cierre negativa se mostraba sin
+    // el "-" y en el mismo color que una positiva. Porteado de financedb.
     if(esMesActualReal){
       const proj=calcularProyeccionCierre();
-      projCard.textContent=M(fmtS(proj.proyeccionPen));
+      projCard.textContent=M(fmtSS(proj.proyeccionPen));
+      projCard.style.color=proj.proyeccionPen>=0?'var(--accent)':'var(--red)';
       if(projSub) projSub.textContent='Ver detalle →';
     } else {
-      projCard.textContent=M(fmtS(dc));
+      projCard.textContent=M(fmtSS(dc));
+      projCard.style.color=dc>=0?'var(--accent)':'var(--red)';
       if(projSub) projSub.textContent='Mes cerrado — es el disponible real';
     }
   }
@@ -10406,14 +10432,18 @@ function renderSummaryCards(){
   if(ahorroMoneda==='PEN'){
     // Total = Total Soles + (Ahorro Dólares × TC compra)
     const t=totalSoles+(aD*state.tc.compra);
-    document.getElementById('sum-total-ahorro').textContent=M(fmtS(t));
-    document.getElementById('sum-total-ahorro').style.color='var(--teal)';
+    // fmtS() siempre devuelve el valor absoluto — se usa fmtSS() (con signo)
+    // y el color se pone en rojo cuando es negativo, igual que en
+    // "sum-total-soles" arriba. Antes se usaba fmtS() a secas y el color
+    // quedaba fijo en celeste. Porteado de financedb.
+    document.getElementById('sum-total-ahorro').textContent=M(fmtSS(t));
+    document.getElementById('sum-total-ahorro').style.color=t>=0?'var(--teal)':'var(--red)';
     document.getElementById('sub-total-ahorro').textContent='TC compra '+state.tc.compra.toFixed(4);
   } else {
     // Total = Ahorro Dólares + (Total Soles ÷ TC venta)
     const t=aD+(totalSoles/state.tc.venta);
-    document.getElementById('sum-total-ahorro').textContent=M(fmtD(t));
-    document.getElementById('sum-total-ahorro').style.color='var(--amber)';
+    document.getElementById('sum-total-ahorro').textContent=M(fmtDS(t));
+    document.getElementById('sum-total-ahorro').style.color=t>=0?'var(--amber)':'var(--red)';
     document.getElementById('sub-total-ahorro').textContent='TC venta '+state.tc.venta.toFixed(4);
   }
 }
@@ -33974,6 +34004,14 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.174.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "🔴 Proyección de cierre, Total Ahorros y la fila del Resumen Anual (Disponible/Ahorro Soles/Ahorro Dólares) ya respetan el signo \"-\" y se pintan en rojo cuando el total es negativo (antes se veían como positivos). Porteado de la app de Miguel.",
+   "🧯 Un error al cargar Finanzas podía dejar el Mapa de Gastos (y otras secciones) sin dibujarse sin avisar — ahora cada sección se arma por separado para que un fallo en una no bloquee a las demás."
+  ]
+ },
  {
   "v": "v1.173.0",
   "fecha": "13/12/26",
