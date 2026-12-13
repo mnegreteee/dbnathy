@@ -658,6 +658,8 @@ select.ct-otras{background-color:var(--bg4);color:var(--text3);}
 .tc-global-table td{padding:8px;border-bottom:1px solid var(--border);font-size:12px;font-family:var(--mono);}
 .tc-global-table td:first-child{font-family:var(--font);font-size:13px;}
 .tc-global-table tr:last-child td{border-bottom:none;}
+.tc-global-table tr.tc-global-foot td{border-top:1px solid var(--text3);border-bottom:0;font-weight:700;color:var(--text);padding-top:10px;}
+#tc-global-rango-sel{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);padding:6px 10px;font-family:var(--font);font-size:12px;min-width:0;}
 
 /* Pago parcial modal */
 .pago-modal{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:24px;width:400px;max-width:95vw;}
@@ -4524,9 +4526,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.163.0';
-const APP_VERSION_DATE = '12/12/26 - 23:39'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 Nuevo: modo beta (versión de prueba, en /beta/) para probar cosas antes de que lleguen a tu app real — mismo mecanismo que ya usa la app de Miguel. Entra a tu app real con datos reales, pero ninguna escritura (agregar, editar, borrar) llega de verdad a tu cuenta — todo queda bloqueado, con un banner naranja arriba que lo avisa.';
+const APP_VERSION = 'v1.164.0';
+const APP_VERSION_DATE = '13/12/26 - 01:03'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '📅 "Resumen Global" de tarjetas: ahora tiene el filtro de "Periodo" completo (Este año / Últimos 12, 6, 3 meses / Año pasado / Todo el historial / y el nuevo "Meses con pendiente de pago"), más una fila de "Total del periodo". 🔴 3 fixes de signo en el Dashboard (Proyección de cierre, Resumen del Año, Patrimonio en modo oculto) que ya tenía la beta. 🤝 El aviso de deudas pendientes ahora también avisa cuando tú le debes a alguien, no solo cuando a ti te deben.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -19686,13 +19688,35 @@ function tcGlobalToggle(id){
   else if(tcGlobalSel.has(id)) tcGlobalSel.delete(id); else tcGlobalSel.add(id);
   renderTCGlobal();
 }
+const TC_GLOBAL_RANGO_OPC=[['anio','Este año'],['12','Últimos 12 meses'],['6','Últimos 6 meses'],['3','Últimos 3 meses'],['pasado','Año pasado'],['todo','Todo el historial'],['pendiente','Meses con pendiente de pago']];
+let tcGlobalRango='todo';
+try{ const v=localStorage.getItem('tc_global_rango_v1'); if(v) tcGlobalRango=v; }catch(e){ console.warn('Cálculo omitido por error:', e&&e.message); }
+function tcGlobalRangoSet(v){ tcGlobalRango=v; try{ localStorage.setItem('tc_global_rango_v1',v); }catch(e){} renderTCGlobal(); }
+// Decide si una clave de mes "yyyy-mm" entra en el periodo elegido. Los meses
+// futuros (cuotas ya programadas) solo quedan afuera con "Últimos N meses"
+// (que es estrictamente hacia atrás); con "Este año" / "Todo el historial"
+// se siguen viendo con normalidad.
+function tcGlobalMesEnRango(mk){
+  if(tcGlobalRango==='todo') return true;
+  const hoy=new Date(), y=hoy.getFullYear(), m=hoy.getMonth();
+  const [my,mo]=mk.split('-').map(Number); // mo viene 1-indexado en la key
+  if(tcGlobalRango==='anio') return my===y;
+  if(tcGlobalRango==='pasado') return my===y-1;
+  if(tcGlobalRango==='12'||tcGlobalRango==='6'||tcGlobalRango==='3'){
+    const n=+tcGlobalRango;
+    const dif=(y-my)*12+(m-(mo-1));
+    return dif>=0 && dif<n;
+  }
+  return true;
+}
 function tcGlobalRenderFiltro(todas){
   const box=document.getElementById('tc-global-filtro');
   if(!box) return;
   tcGlobalSel=new Set([...tcGlobalSel].filter(id=>todas.some(t=>t.id===id)));
-  if(todas.length<2){ box.innerHTML=''; return; }
   const chip=(act,color,label,id)=>`<button type="button" onclick="tcGlobalToggle('${id}')" style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:11px;cursor:pointer;font-family:inherit;border:1px solid ${act?(color||'var(--accent)'):'var(--border)'};background:${act?'rgba(128,128,160,.18)':'transparent'};color:${act?'var(--text)':'var(--text3)'}">${color?`<span style="width:8px;height:8px;border-radius:2px;background:${color};display:inline-block"></span>`:''}${label}</button>`;
-  box.innerHTML='<span style="font-size:11px;color:var(--text3)">Filtrar:</span>'+chip(tcGlobalSel.size===0,'','Todas','__all__')+todas.map(t=>chip(tcGlobalSel.has(t.id),t.color||'#5b8def',escapeHtml(tcxTarjetaLabel(t)),t.id)).join('');
+  const chipsHtml=todas.length<2?'':('<span style="font-size:11px;color:var(--text3)">Filtrar:</span>'+chip(tcGlobalSel.size===0,'','Todas','__all__')+todas.map(t=>chip(tcGlobalSel.has(t.id),t.color||'#5b8def',escapeHtml(tcxTarjetaLabel(t)),t.id)).join(''));
+  const rangoOpts=TC_GLOBAL_RANGO_OPC.map(([v,l])=>`<option value="${v}"${tcGlobalRango===v?' selected':''}>${l}</option>`).join('');
+  box.innerHTML=chipsHtml+`<span style="flex:1"></span><span style="font-size:11px;color:var(--text3)">Periodo:</span><select id="tc-global-rango-sel" onchange="tcGlobalRangoSet(this.value)" aria-label="Periodo">${rangoOpts}</select>`;
 }
 function renderTCGlobal(){
   const tbody=document.getElementById('tc-global-tbody');
@@ -19709,18 +19733,38 @@ function renderTCGlobal(){
   }
 
   // Collect all months with data
-  const allMonths=new Set();
-  tarjetas.forEach(t=>{Object.keys(t.movs||{}).forEach(k=>allMonths.add(k));});
-  const sortedMonths=[...allMonths].sort();
+  const allMonthsSet=new Set();
+  tarjetas.forEach(t=>{Object.keys(t.movs||{}).forEach(k=>allMonthsSet.add(k));});
+  const allMonths=[...allMonthsSet].sort();
+
+  if(!allMonths.length){
+    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin consumos registrados.</td></tr>';
+    renderTCEvolutionChart([],tarjetas);
+    return;
+  }
+
+  // Acota a los meses del periodo elegido (filtro arriba de la tabla) — sin
+  // esto, la tabla crece sin límite mes tras mes, año tras año. El modo
+  // "pendiente" es distinto a los demás: no es una ventana de fechas, sino
+  // "¿quedó algo sin pagar en este mes?" (incluye meses futuros con cuotas
+  // ya programadas que aún no se pagan).
+  const sortedMonths = tcGlobalRango==='pendiente'
+    ? allMonths.filter(mk=>tarjetas.some(t=>((t.movs&&t.movs[mk])||[]).some(m=>!m.pagado)))
+    : allMonths.filter(tcGlobalMesEnRango);
 
   if(!sortedMonths.length){
-    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin consumos registrados.</td></tr>';
+    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin movimientos en el periodo elegido.</td></tr>';
     renderTCEvolutionChart([],tarjetas);
     return;
   }
 
   // Guardamos la deuda total por mes de cada tarjeta para reusar en el gráfico
   const chartData = []; // [{mk, mesLabel, porTarjeta:{bancoKey:deuda}, total}]
+  const rate=(state.tc&&state.tc.venta)||3.45;
+  // Totales del periodo filtrado — para la fila de cierre de la tabla, que
+  // responde "cuánto gasté en este periodo" sin sumar mes por mes a mano.
+  let totDeudaPen=0,totDeudaUsd=0,totPagadoPen=0,totPagadoUsd=0;
+  const totPorTarjeta={}; // dCard acumulado de todo el periodo, para el % agregado de la fila de totales
 
   tbody.innerHTML=sortedMonths.map(mk=>{
     const[y,mo]=mk.split('-');
@@ -19728,7 +19772,6 @@ function renderTCGlobal(){
     let deudaPen=0,deudaUsd=0,pagadoPen=0,pagadoUsd=0;
     const pcts=[];
     const porTarjeta={};
-    const rate=(state.tc&&state.tc.venta)||3.45;
     tarjetas.forEach(t=>{
       const movs=(t.movs&&t.movs[mk])||[];
       let dCard=0; // deuda de ESTA tarjeta convertida a soles, solo para el % de la barra
@@ -19739,6 +19782,7 @@ function renderTCGlobal(){
       });
       pcts.push({banco:t.banco,deuda:dCard,color:t.color||'#5b8def'});
       porTarjeta[t.id]=dCard;
+      totPorTarjeta[t.id]=(totPorTarjeta[t.id]||0)+dCard;
     });
     const totalDeudaEnSoles=deudaPen+(deudaUsd*rate); // solo para las barras de %, no se muestra directo
     const pendientePen=deudaPen-pagadoPen, pendienteUsd=deudaUsd-pagadoUsd;
@@ -19748,14 +19792,32 @@ function renderTCGlobal(){
         <span style="width:8px;height:8px;border-radius:2px;background:${p.color};display:inline-block"></span>${escapeHtml(p.banco)} ${pct}%</span>`;
     }).join('');
     chartData.push({mk,mesLabel,porTarjeta,total:totalDeudaEnSoles});
+    totDeudaPen+=deudaPen; totDeudaUsd+=deudaUsd; totPagadoPen+=pagadoPen; totPagadoUsd+=pagadoUsd;
     return `<tr>
       <td>${mesLabel}</td>
-      <td style="color:var(--red)">${M(fmtTCMixed(deudaPen,deudaUsd))}</td>
-      <td style="color:var(--green)">${M(fmtTCMixed(pagadoPen,pagadoUsd))}</td>
-      <td style="color:${(pendientePen>0||pendienteUsd>0)?'var(--amber)':'var(--text3)'}">${M(fmtTCMixed(pendientePen,pendienteUsd))}</td>
-      <td>${pctBars||'—'}</td>
+      <td data-l="Deuda total" style="color:var(--red)">${M(fmtTCMixed(deudaPen,deudaUsd))}</td>
+      <td data-l="Pagado" style="color:var(--green)">${M(fmtTCMixed(pagadoPen,pagadoUsd))}</td>
+      <td data-l="Pendiente" style="color:${(pendientePen>0||pendienteUsd>0)?'var(--amber)':'var(--text3)'}">${M(fmtTCMixed(pendientePen,pendienteUsd))}</td>
+      <td class="tcg-pct">${pctBars||'—'}</td>
     </tr>`;
   }).join('');
+
+  // Fila de totales del periodo elegido — en ambas monedas, sin convertir
+  // (mismo criterio que cada fila mensual).
+  const totPendientePen=totDeudaPen-totPagadoPen, totPendienteUsd=totDeudaUsd-totPagadoUsd;
+  const totalDeudaPeriodoEnSoles=totDeudaPen+(totDeudaUsd*rate);
+  const pctBarsTot=tarjetas.filter(t=>(totPorTarjeta[t.id]||0)>0.004).map(t=>{
+    const pct=totalDeudaPeriodoEnSoles>0?(((totPorTarjeta[t.id]||0)/totalDeudaPeriodoEnSoles)*100).toFixed(0):0;
+    return `<span style="display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-size:10px">
+      <span style="width:8px;height:8px;border-radius:2px;background:${t.color||'#5b8def'};display:inline-block"></span>${escapeHtml(t.banco)} ${pct}%</span>`;
+  }).join('');
+  tbody.innerHTML+=`<tr class="tc-global-foot">
+    <td>Total del periodo</td>
+    <td data-l="Deuda total" style="color:var(--red)">${M(fmtTCMixed(totDeudaPen,totDeudaUsd))}</td>
+    <td data-l="Pagado" style="color:var(--green)">${M(fmtTCMixed(totPagadoPen,totPagadoUsd))}</td>
+    <td data-l="Pendiente" style="color:${(totPendientePen>0||totPendienteUsd>0)?'var(--amber)':'var(--text3)'}">${M(fmtTCMixed(totPendientePen,totPendienteUsd))}</td>
+    <td class="tcg-pct">${pctBarsTot||'—'}</td>
+  </tr>`;
 
   renderTCEvolutionChart(chartData, tarjetas);
 }
@@ -20932,7 +20994,7 @@ function renderDashboard(){
   const pEl = document.getElementById('dash-patrimonio');
   if(pEl){
     if(hiddenMode){
-      pEl.textContent = M(fmtS(patrimonioCur));
+      pEl.textContent = M(fmtSS(patrimonioCur));
       _patrimonioUltimoValorAnimado = null; // para que anime de nuevo cuando se desoculte
     } else if(_patrimonioUltimoValorAnimado !== patrimonioCur){
       animarConteo(pEl, patrimonioCur, patrimonioCur>=0?'S/ ':'-S/ ');
@@ -23426,7 +23488,7 @@ function renderNuevosWidgetsDashboard(){
   const proyEl=document.getElementById('kpi-proyeccion-cierre');
   if(proyEl){
     const proy=calcularProyeccionCierre();
-    setValorToggleable(proyEl, fmtS(proy.proyeccionPen));
+    setValorToggleable(proyEl, fmtSS(proy.proyeccionPen));
     proyEl.style.color=proy.proyeccionPen>=0?'var(--accent)':'var(--red)';
   }
 
@@ -23531,7 +23593,8 @@ function renderNuevosWidgetsDashboard(){
       if(monedaDeCuenta(mv.account)==='USD' || aporteAhorroNeto(mv)===0) return false;
       return new Date(mv.date+'T12:00:00').getFullYear()===anioActual;
     }).reduce((s,mv)=>s+aporteAhorroNeto(mv),0);
-    setValorToggleable(anioEl, fmtS(totalAhorroAnio));
+    setValorToggleable(anioEl, fmtSS(totalAhorroAnio));
+    anioEl.style.color=totalAhorroAnio>=0?'':'var(--red)';
     document.getElementById('kpi-anio-sub').textContent=anioActual;
   }
 
@@ -32970,6 +33033,15 @@ function seedDemo(){
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
  {
+  "v": "v1.164.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "📅 Resumen Global de tarjetas: ahora tiene el filtro de \"Periodo\" completo (Este año / Últimos 12, 6, 3 meses / Año pasado / Todo el historial / y el nuevo \"Meses con pendiente de pago\"), más una fila de \"Total del periodo\".",
+   "🔴 Dashboard: 3 widgets no mostraban el signo \"-\" cuando el valor era negativo — Proyección de cierre, Resumen del Año (ahorro) y Patrimonio en modo oculto difuminado/vidrio/barras. Ya se corrigieron los 3.",
+   "🤝 El aviso del Dashboard sobre deudas pendientes ahora también avisa cuando tú le debes dinero a alguien, no solo cuando a ti te deben."
+  ]
+ },
+ {
   "v": "v1.163.0",
   "fecha": "12/12/26",
   "cambios": [
@@ -35558,7 +35630,9 @@ function insTarj(){
 function insDeudas(){
   const out=[], hoy=new Date(), b=insB;
   ['PEN','USD'].forEach(cu=>{
-    const pend=(state.deudas||[]).filter(x=>x.status==='pendiente'&&insCu(x.currency)===cu);
+    const debo=(state.deudas||[]).filter(x=>x.status==='pendiente'&&x.direccion==='yo_debo'&&insCu(x.currency)===cu);
+    if(debo.length) out.push({ico:'🔴',tono:'neu',cu,txt:`Debes ${b(insMon(debo.reduce((a,x)=>a+x.monto,0),cu))} en ${b(debo.length+' deuda'+(debo.length===1?'':'s'))}${debo.length<=3?' ('+debo.map(x=>escapeHtml(x.nombre||'—')).join(', ')+')':''}.`});
+    const pend=(state.deudas||[]).filter(x=>x.status==='pendiente'&&x.direccion!=='yo_debo'&&insCu(x.currency)===cu);
     if(pend.length){ out.push({ico:'🤝',tono:'neu',cu,txt:`Tienes ${b(pend.length+' préstamo'+(pend.length===1?'':'s'))} por cobrar en ${insNomCu(cu)}: ${b(insMon(pend.reduce((a,x)=>a+x.monto,0),cu))}.`});
       const dias=x=>x.fecha?Math.floor((hoy-new Date(x.fecha+'T12:00:00'))/864e5):0, v=[...pend].sort((a,z)=>dias(z)-dias(a))[0];
       if(v&&dias(v)>=15) out.push({ico:'⏳',tono:dias(v)>60?'warn':'neu',cu,txt:`El más antiguo es ${b(escapeHtml(v.nombre||'—'))} (${insMon(v.monto,cu)}), pendiente hace ${b(dias(v)+' días')}. Quizá sea momento de recordárselo.`}); }

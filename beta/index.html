@@ -4679,9 +4679,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.178.0';
-const APP_VERSION_DATE = '13/12/26 - 00:54'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA — Auditoría completa de signos/colores en el Dashboard: (1) el número grande de "Proyección de cierre" no mostraba el "-" cuando era negativo (el color sí se ponía rojo); (2) "Resumen del Año" (ahorro del año) no mostraba signo NI color rojo cuando el ahorro neto del año era negativo; (3) el Patrimonio en modo oculto (estilos difuminado/vidrio/barras) tampoco mostraba el signo. Los 3 ya muestran "-" y color rojo correctamente.';
+const APP_VERSION = 'v1.179.0';
+const APP_VERSION_DATE = '13/12/26 - 01:03'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA — 2 cambios: (1) "Resumen Global" de tarjetas (Finanzas → Tarjetas): nuevo periodo "Meses con pendiente de pago" en el filtro, que muestra solo los meses donde queda algo sin pagar; (2) el aviso del Dashboard sobre deudas pendientes ahora también avisa cuando TÚ debes dinero a alguien (antes solo avisaba de préstamos que te deben a ti).';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -20283,7 +20283,7 @@ function tcGlobalToggle(id){
 // mes» de Gastos (GS_MX_OPC), para que la tabla no crezca sin límite con el
 // paso de los años. Por defecto "todo" (el comportamiento de siempre) hasta
 // que se elija acotarlo; la elección se recuerda entre sesiones.
-const TC_GLOBAL_RANGO_OPC=[['anio','Este año'],['12','Últimos 12 meses'],['6','Últimos 6 meses'],['3','Últimos 3 meses'],['pasado','Año pasado'],['todo','Todo el historial']];
+const TC_GLOBAL_RANGO_OPC=[['anio','Este año'],['12','Últimos 12 meses'],['6','Últimos 6 meses'],['3','Últimos 3 meses'],['pasado','Año pasado'],['todo','Todo el historial'],['pendiente','Meses con pendiente de pago']];
 let tcGlobalRango='todo';
 try{ const v=localStorage.getItem('tc_global_rango_v1'); if(v) tcGlobalRango=v; }catch(e){ console.warn('Cálculo omitido por error:', e&&e.message); }
 function tcGlobalRangoSet(v){ tcGlobalRango=v; try{ localStorage.setItem('tc_global_rango_v1',v); }catch(e){} renderTCGlobal(); }
@@ -20339,8 +20339,13 @@ function renderTCGlobal(){
   }
 
   // Acota a los meses del periodo elegido (filtro arriba de la tabla) — sin
-  // esto, la tabla crece sin límite mes tras mes, año tras año.
-  const sortedMonths=allMonths.filter(tcGlobalMesEnRango);
+  // esto, la tabla crece sin límite mes tras mes, año tras año. El modo
+  // "pendiente" es distinto a los demás: no es una ventana de fechas, sino
+  // "¿quedó algo sin pagar en este mes?" (incluye meses futuros con cuotas
+  // ya programadas que aún no se pagan).
+  const sortedMonths = tcGlobalRango==='pendiente'
+    ? allMonths.filter(mk=>tarjetas.some(t=>((t.movs&&t.movs[mk])||[]).some(m=>!m.pagado)))
+    : allMonths.filter(tcGlobalMesEnRango);
 
   if(!sortedMonths.length){
     tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin movimientos en el periodo elegido.</td></tr>';
@@ -34034,6 +34039,14 @@ function seedDemo(){
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
  {
+  "v": "v1.179.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "📅 Resumen Global de tarjetas: nuevo periodo \"Meses con pendiente de pago\" en el filtro — muestra solo los meses donde quedó algo sin pagar (incluye cuotas futuras ya programadas que aún no se pagan).",
+   "🔴 El aviso del Dashboard sobre deudas pendientes ahora también avisa cuando tú le debes dinero a alguien, no solo cuando a ti te deben."
+  ]
+ },
+ {
   "v": "v1.178.0",
   "fecha": "13/12/26",
   "cambios": [
@@ -36745,7 +36758,9 @@ function insTarj(){
 function insDeudas(){
   const out=[], hoy=new Date(), b=insB;
   ['PEN','USD'].forEach(cu=>{
-    const pend=(state.deudas||[]).filter(x=>x.status==='pendiente'&&insCu(x.currency)===cu);
+    const debo=(state.deudas||[]).filter(x=>x.status==='pendiente'&&x.direccion==='yo_debo'&&insCu(x.currency)===cu);
+    if(debo.length) out.push({ico:'🔴',tono:'neu',cu,txt:`Debes ${b(insMon(debo.reduce((a,x)=>a+x.monto,0),cu))} en ${b(debo.length+' deuda'+(debo.length===1?'':'s'))}${debo.length<=3?' ('+debo.map(x=>escapeHtml(x.nombre||'—')).join(', ')+')':''}.`});
+    const pend=(state.deudas||[]).filter(x=>x.status==='pendiente'&&x.direccion!=='yo_debo'&&insCu(x.currency)===cu);
     if(pend.length){ out.push({ico:'🤝',tono:'neu',cu,txt:`Tienes ${b(pend.length+' préstamo'+(pend.length===1?'':'s'))} por cobrar en ${insNomCu(cu)}: ${b(insMon(pend.reduce((a,x)=>a+x.monto,0),cu))}.`});
       const dias=x=>x.fecha?Math.floor((hoy-new Date(x.fecha+'T12:00:00'))/864e5):0, v=[...pend].sort((a,z)=>dias(z)-dias(a))[0];
       if(v&&dias(v)>=15) out.push({ico:'⏳',tono:dias(v)>60?'warn':'neu',cu,txt:`El más antiguo es ${b(escapeHtml(v.nombre||'—'))} (${insMon(v.monto,cu)}), pendiente hace ${b(dias(v)+' días')}. Quizá sea momento de recordárselo.`}); }
