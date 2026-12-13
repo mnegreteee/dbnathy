@@ -645,7 +645,7 @@ select.ct-otras{background-color:var(--bg4);color:var(--text3);}
 .tc-grouped-stat-val{font-family:var(--mono);font-size:15px;font-weight:700;}
 .tc-grouped-stat-breakdown{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);flex-direction:column;gap:4px;}
 .tc-grouped-stat-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--text2);}
-/* 🧪 Resumen "Movimientos del mes" (cuántos / pagados / pendientes) — opción B del mockup */
+/* Resumen "Movimientos del mes" (cuántos / pagados / pendientes) */
 .tc-mov-combo{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:14px;}
 .tc-mov-combo-top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
 .tc-mov-combo-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;}
@@ -4267,8 +4267,8 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
            — vive fuera del contenedor que cambia según la vista elegida, para
            que se vea igual en Tabla, Tarjetas y Agrupado, no solo en Agrupado. -->
       <div id="tc-pendiente-box"></div>
-      <!-- 🧪 SOLO BETA: resumen "Movimientos del mes" (opción B del mockup) —
-           también persistente, se ve igual en las 3 vistas. -->
+      <!-- Resumen "Movimientos del mes" — también persistente, se ve igual
+           en las 3 vistas. -->
       <div id="tc-mov-stats-box"></div>
       <div id="tc-mov-view-container"></div>
 
@@ -18295,10 +18295,10 @@ function buildTCPendienteEsteMesHtml(movs, cardCur){
       <div class="tc-grouped-stat"><div class="tc-grouped-stat-label">Ya pagado</div><div class="tc-grouped-stat-val" style="color:var(--green)">${M(fmtTCMixed(sumG.pen,sumG.usd))}</div></div>
     </div>`;
 }
-// 🧪 SOLO BETA: resumen "Movimientos del mes" — cuántos consumos hay este mes,
-// cuántos ya están pagados y cuántos faltan, con una barra proporcional
-// (opción B del mockup). Vive en su propio contenedor persistente
-// (#tc-mov-stats-box), igual que buildTCPendienteEsteMesHtml.
+// Resumen "Movimientos del mes" — cuántos consumos hay este mes, cuántos ya
+// están pagados y cuántos faltan, con una barra proporcional. Vive en su
+// propio contenedor persistente (#tc-mov-stats-box), igual que
+// buildTCPendienteEsteMesHtml.
 function buildTCMovStatsHtml(movs){
   const total=movs.length;
   const pagados=movs.filter(m=>m.pagado).length;
@@ -18423,8 +18423,8 @@ function renderTCDetail(){
   // antes de decidir qué vista mostrar para que se vea igual en las 3.
   const pendienteBoxEl=document.getElementById('tc-pendiente-box');
   if(pendienteBoxEl) pendienteBoxEl.innerHTML=buildTCPendienteEsteMesHtml(filteredMovs,cardCur);
-  // 🧪 SOLO BETA: resumen "Movimientos del mes" — mismo criterio que el
-  // recuadro de arriba (respeta la búsqueda activa), también persistente.
+  // "Movimientos del mes" — mismo criterio que el recuadro de arriba
+  // (respeta la búsqueda activa), también persistente.
   const movStatsBoxEl=document.getElementById('tc-mov-stats-box');
   if(movStatsBoxEl) movStatsBoxEl.innerHTML=buildTCMovStatsHtml(filteredMovs);
 
@@ -34134,7 +34134,7 @@ const APP_CHANGELOG = [
   "v": "v1.183.4",
   "fecha": "13/12/26",
   "cambios": [
-   "🧪 SOLO BETA: Consumos → nuevo recuadro \"Movimientos del mes\" debajo de \"Pendiente este mes / Ya pagado\": cuántos consumos hay este mes, cuántos ya están pagados y cuántos faltan, con una barra proporcional. Se ve igual en Tabla, Tarjetas y Agrupado. En revisión antes de pasar a producción."
+   "✅ Consumos → nuevo recuadro \"Movimientos del mes\": cuántos consumos hay este mes, cuántos ya están pagados y cuántos faltan, con una barra proporcional. Se ve igual en Tabla, Tarjetas y Agrupado."
   ]
  },
  {
