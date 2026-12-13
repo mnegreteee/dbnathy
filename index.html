@@ -4249,6 +4249,10 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
           <button class="btn" id="tc-selall-btn" style="font-size:11px" onclick="selectAllTCMov()">Selec. todos</button>
         </div>
       </div>
+      <!-- "Pendiente este mes / Ya pagado" (con desglose "Asume X / Tu parte")
+           — vive fuera del contenedor que cambia según la vista elegida, para
+           que se vea igual en Tabla, Tarjetas y Agrupado, no solo en Agrupado. -->
+      <div id="tc-pendiente-box"></div>
       <div id="tc-mov-view-container"></div>
 
       <!-- Selection total sticky bar -->
@@ -4679,9 +4683,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.180.0';
-const APP_VERSION_DATE = '13/12/26 - 01:09'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '✅ Toda la beta pasó a producción — producción y beta vuelven a ser exactamente el mismo archivo. Incluye todo lo acumulado en las últimas versiones de la beta: movimientos editables como actividad deshacible, evaluación de Google Calendar, el Mapa de Gastos (estaba roto), los 3 fixes de signo del Dashboard, el filtro "Meses con pendiente de pago" en tarjetas, el aviso de deudas incluyendo lo que tú debes, y el resto de mejoras portadas esta temporada.';
+const APP_VERSION = 'v1.181.0';
+const APP_VERSION_DATE = '13/12/26 - 01:45'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '✅ El desglose "Asume X / Tu parte" de Tarjetas ahora se ve en las 3 vistas de Consumos (Tabla, Tarjetas y Agrupado), no solo en Agrupado. ✅ Auditoría de signos: 3 lugares más donde Ahorro negativo no se veía en rojo (Salud Financiera, Dashboard, Fondo de Emergencia) — ya corregidos.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -18230,7 +18234,10 @@ function tcMovGroupedAsignacion(pendientes, cardCur){
   });
   return {asume,mio,personas:[...personas]};
 }
-function buildTCMovGroupedHtml(movs, cardCur){
+// Caja "Pendiente este mes / Ya pagado" con desglose colapsable "Asume X /
+// Tu parte" — se usa en un contenedor persistente (#tc-pendiente-box) que no
+// cambia con la vista elegida, así se ve igual en Tabla, Tarjetas y Agrupado.
+function buildTCPendienteEsteMesHtml(movs, cardCur){
   const pendientes=movs.filter(m=>!m.pagado);
   const pagados=movs.filter(m=>m.pagado);
   const sumP=sumTCByCurrency(pendientes,cardCur);
@@ -18253,11 +18260,15 @@ function buildTCMovGroupedHtml(movs, cardCur){
         <div class="tc-grouped-stat-sub"><span class="tc-grouped-stat-sub-label">👤 Asume ${personaLabel}</span><span class="tc-grouped-stat-val" style="font-size:12px;color:var(--purple)">${M(fmtTCMixed(asig.asume.pen,asig.asume.usd))}</span></div>
         <div class="tc-grouped-stat-sub"><span class="tc-grouped-stat-sub-label">✅ Tu parte</span><span class="tc-grouped-stat-val" style="font-size:12px;color:var(--text2)">${M(fmtTCMixed(asig.mio.pen,asig.mio.usd))}</span></div>
       </div>`:'';
-  const html=`<div class="tc-grouped-stats">
+  return `<div class="tc-grouped-stats">
       <div class="tc-grouped-stat">${labelPendiente}<div class="tc-grouped-stat-val" style="color:var(--amber)">${M(fmtTCMixed(sumP.pen,sumP.usd))}</div>${desgloseHtml}</div>
       <div class="tc-grouped-stat"><div class="tc-grouped-stat-label">Ya pagado</div><div class="tc-grouped-stat-val" style="color:var(--green)">${M(fmtTCMixed(sumG.pen,sumG.usd))}</div></div>
-    </div>
-    ${tcGroupBlockHtml('Pendientes', pendientes, cardCur)}
+    </div>`;
+}
+function buildTCMovGroupedHtml(movs, cardCur){
+  const pendientes=movs.filter(m=>!m.pagado);
+  const pagados=movs.filter(m=>m.pagado);
+  const html=`${tcGroupBlockHtml('Pendientes', pendientes, cardCur)}
     ${tcGroupBlockHtml('Pagados', pagados, cardCur)}`;
   horasVidaGuardarSiHizoFalta();
   return html;
@@ -18359,6 +18370,11 @@ function renderTCDetail(){
   const filteredMovs=filterTCMovs(movs, tcSearchQuery);
   const tituloConteo = tcSearchQuery ? ` (${filteredMovs.length} de ${movs.length})` : '';
   document.getElementById('tc-mov-title').textContent='Consumos — '+tcMesesLong()[parseInt(parts[1])-1]+' '+parts[0]+tituloConteo;
+
+  // "Pendiente este mes / Ya pagado" — contenedor persistente, se actualiza
+  // antes de decidir qué vista mostrar para que se vea igual en las 3.
+  const pendienteBoxEl=document.getElementById('tc-pendiente-box');
+  if(pendienteBoxEl) pendienteBoxEl.innerHTML=buildTCPendienteEsteMesHtml(filteredMovs,cardCur);
 
   // ── Selector de vista: tabla (clasica) / tarjetas / agrupado por estado.
   // Se guarda en state.tcConsumosView para que quede igual la proxima vez
@@ -18837,7 +18853,7 @@ function abrirSaludFinancieraDetalle(){
         <div style="font-size:10px;color:var(--text3);margin-top:2px">Ideal: menos del 30%. Usar más del 70% puede afectar tu score crediticio real.</div>
       </div>
       <div style="background:var(--bg3);border-radius:8px;padding:10px 12px">
-        <div style="display:flex;justify-content:space-between;font-size:12px"><span>Ahorro total</span><span style="font-weight:600">${M(fmtS(sf.ahorroTotalPEN))}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px"><span>Ahorro total</span><span style="font-weight:600;color:${sf.ahorroTotalPEN>=0?'inherit':'var(--red)'}">${M(fmtSS(sf.ahorroTotalPEN))}</span></div>
         <div style="font-size:10px;color:var(--text3);margin-top:2px">Tener algo guardado, aunque sea poco, ayuda a cubrir imprevistos.</div>
       </div>
     </div>`;
@@ -21658,7 +21674,7 @@ function renderDashboard(){
     return s+(d.currency==='USD'?d.monto*r:d.monto);
   },0);
   setKpi('kpi-disponible', fmtDispDual(dispCur,getDisponible(curY,curM,'USD')||0), 'operativas · ' + MONTHS[curM], dispCur>=0?'var(--accent)':'var(--red)');
-  setKpi('kpi-ahorro', fmtTCMixed(aS, aD), 'cuentas de ahorro', 'var(--purple)');
+  setKpi('kpi-ahorro', fmtTCMixed(aS, aD), 'cuentas de ahorro', (aS<0||aD<0)?'var(--red)':'var(--purple)');
   // Sparklines de los últimos 6 meses — mismo patrón que la Proyección de
   // Cierre usa para su gráfico de tendencia (getDisponible por mes), pero
   // dibujado a mano con SVG en vez de Chart.js, para que quepa dentro de
@@ -23920,7 +23936,7 @@ function hrRenderFondo(){
   let ritmo=''; if(falta>0){ ritmo=neto>0?`A tu ritmo de ahorro (${M(fmtS(neto))}/mes) llegas en <b>${Math.ceil(falta/neto)} meses</b>.`:'Aún no registras ahorro mensual para estimar cuándo llegas.'; } else ritmo='🎉 Ya cubres tu meta.';
   el.innerHTML=`<div style="font-size:26px;font-weight:800;color:${col}">${meses.toFixed(1)} <span style="font-size:13px;font-weight:600;color:var(--text2)">meses de gastos cubiertos</span></div>
   <div style="margin:8px 0">${wxBarra(meses/meta*100,col)}</div>
-  ${wxFila('Ahorro total (dólares al TC de compra)',M(fmtS(ahorro)),'var(--text)')}${wxFila('Gasto mensual promedio (últimos 3 meses)',M(fmtS(gasto)),'var(--text)')}${wxFila('Meta ('+meta+' meses)',M(fmtS(objetivo)),'var(--text)')}${wxFila('Te falta',M(fmtS(falta)),falta>0?'var(--red)':'var(--green)')}
+  ${wxFila('Ahorro total (dólares al TC de compra)',M(fmtSS(ahorro)),ahorro>=0?'var(--text)':'var(--red)')}${wxFila('Gasto mensual promedio (últimos 3 meses)',M(fmtS(gasto)),'var(--text)')}${wxFila('Meta ('+meta+' meses)',M(fmtS(objetivo)),'var(--text)')}${wxFila('Te falta',M(fmtS(falta)),falta>0?'var(--red)':'var(--green)')}
   <div style="font-size:12px;color:var(--text2);margin-top:8px">${ritmo}</div>`;
 }
 function hrFondoMeta(v){ state.fondoEmergenciaMeses=Number(v)||6; saveState(); hrRenderFondo(); }
@@ -34038,6 +34054,14 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.181.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "✅ El desglose colapsable \"Asume X / Tu parte\" (dentro de \"Pendiente este mes\", en Tarjetas → Consumos) ya no depende de estar en la vista \"Agrupado\": ahora se ve igual en Tabla, Tarjetas y Agrupado. Antes, al cambiar a cualquiera de esas dos vistas, la caja completa desaparecía y no había forma de ver cuánto asume cada persona.",
+   "✅ Auditoría de signos (ronda 2, igual que se hizo en financedb): 3 lugares más donde un Ahorro negativo no se mostraba con el signo \"-\" ni en rojo — la tarjeta \"Ahorro total\" de Salud Financiera, el widget \"Ahorro total\" del Dashboard (el color quedaba morado fijo) y la línea \"Ahorro total\" del Fondo de Emergencia. Los otros 3 lugares equivalentes (Proyección de cierre, Resumen Anual, Total Ahorros de Finanzas) ya estaban corregidos desde la promoción de beta a producción."
+  ]
+ },
  {
   "v": "v1.180.0",
   "fecha": "13/12/26",
