@@ -774,6 +774,7 @@ select.ct-otras{background-color:var(--bg4);color:var(--text3);}
   .dash-split,.dash-split-auto{grid-template-columns:1fr;gap:10px;}
   .dash-shortcut-grid{grid-template-columns:repeat(2,1fr);gap:8px;}
   .dash-hero{padding:18px 16px;}
+  #dash-hero-avatar-bg{display:none!important;} /* en móvil la tarjeta se apila — el fondo taparía el texto */
   .dash-patrimonio-val{font-size:26px;}
   .dash-patrimonio-sub{flex-wrap:wrap;gap:4px;}
   .dash-kpi{padding:12px 14px;}
@@ -1490,6 +1491,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
   </div>
   <div class="nav-right">
     <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+    <div id="nav-vistas-favoritas" style="display:none;gap:4px"></div>
     <button class="eye-btn" id="compact-btn" onclick="toggleCompact()" title="Adaptar vista al dispositivo" style="font-size:15px">📱</button>
     <button class="eye-btn" id="search-btn" onclick="abrirBusquedaGlobal()" title="Buscar en toda la app" style="font-size:15px">🔍</button>
     <button class="eye-btn" id="demo-btn" onclick="toggleDemoMode()" title="Modo demo (números aleatorios)" style="font-size:15px">🎭</button>
@@ -1513,6 +1515,40 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
             <button class="config-action-btn neutral" onclick="editOwnerName()">✏ Editar</button>
           </div>
           <div class="config-row">
+            <div class="config-row-label">Saludo del Dashboard<small>Reemplaza el "Buenos días/tardes/noches" automático — déjalo vacío para volver al automático</small></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <input type="text" id="cfg-owner-saludo" maxlength="40" placeholder="Ej. Qué tal, crack" style="flex:1;min-width:0;height:34px;padding:0 8px;font-size:13px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text)" onchange="setOwnerSaludo(this.value)">
+              <button class="config-action-btn neutral" onclick="setOwnerSaludo('')">↺</button>
+            </div>
+          </div>
+          <div class="config-row">
+            <div class="config-row-label">Avatar<small>Un emoji que te represente — se ve en el login y en el saludo del dashboard (se ignora si subes una foto de perfil)</small></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <input type="text" id="cfg-owner-avatar" maxlength="4" placeholder="😀" style="width:52px;height:34px;text-align:center;font-size:18px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text)" onchange="setOwnerAvatar(this.value)">
+              <button class="config-action-btn neutral" onclick="setOwnerAvatar('')">↺ Restablecer</button>
+            </div>
+          </div>
+          <div class="config-row">
+            <div class="config-row-label">Foto de perfil<small>Una foto tuya — reemplaza el emoji/inicial en el login y el saludo del dashboard</small></div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div id="cfg-owner-photo-preview" style="width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text3);flex-shrink:0">—</div>
+              <input type="file" id="cfg-owner-photo-input" accept="image/*" style="display:none" onchange="setOwnerAvatarImg(this.files[0]); this.value='';">
+              <button class="config-action-btn neutral" onclick="document.getElementById('cfg-owner-photo-input').click()">📷 Subir foto</button>
+              <button class="config-action-btn neutral" id="cfg-owner-photo-remove" style="display:none" onclick="removeOwnerAvatarImg()">🗑️ Quitar</button>
+            </div>
+          </div>
+          <div class="config-row" id="cfg-owner-photo-galeria-row" style="display:none">
+            <div class="config-row-label">Galería de fotos<small>Las que subiste antes — toca una para volver a usarla</small></div>
+            <div id="cfg-owner-photo-galeria" style="display:flex;gap:6px"></div>
+          </div>
+          <div class="config-row" id="cfg-owner-photo-opacity-row" style="display:none">
+            <div class="config-row-label">Transparencia del fondo<small>Qué tanto se ve tu foto detrás de los relojes, en el Dashboard</small></div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <input type="range" id="cfg-owner-photo-opacity" min="0" max="70" step="1" value="22" style="width:110px" oninput="setOwnerAvatarImgOpacity(this.value)">
+              <span id="cfg-owner-photo-opacity-val" style="font-size:11px;color:var(--text2);min-width:32px;text-align:right">22%</span>
+            </div>
+          </div>
+          <div class="config-row">
             <div class="config-row-label">Tema<small>Oscuro / Claro</small></div>
             <button class="config-action-btn neutral" onclick="toggleTheme()">🌙 / ☀️ Cambiar tema</button>
           </div>
@@ -1521,9 +1557,26 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
             <button class="config-action-btn neutral" onclick="abrirOrdenMenu()">↕ Ordenar</button>
           </div>
           <div class="config-row">
-            <div class="config-row-label">Color de acento<small>Botones, enlaces y resaltados — elige el que quieras</small></div>
-            <div style="display:flex;align-items:center;gap:6px">
+            <div class="config-row-label">Accesos rápidos<small>Hasta 4 botones arriba del dashboard para ir directo a lo que más usas</small></div>
+            <button class="config-action-btn neutral" onclick="abrirAccesosRapidosModal()">⚡ Configurar</button>
+          </div>
+          <div class="config-row">
+            <div class="config-row-label">Vistas favoritas<small>Hasta 3 íconos anclados en la barra de arriba — se ven en cualquier página, no solo el Dashboard</small></div>
+            <button class="config-action-btn neutral" onclick="abrirVistasFavoritasModal()">📌 Configurar</button>
+          </div>
+          <div class="config-row" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div class="config-row-label">Temas predefinidos<small>Aplica tema + color de acento + fondo juntos, en un clic</small></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="config-action-btn neutral" onclick="aplicarTemaPredefinido('minimalista')">⚪ Minimalista</button>
+              <button class="config-action-btn neutral" onclick="aplicarTemaPredefinido('oscuropro')">🌑 Oscuro Pro</button>
+              <button class="config-action-btn neutral" onclick="aplicarTemaPredefinido('colorido')">🌈 Colorido</button>
+            </div>
+          </div>
+          <div class="config-row" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div class="config-row-label">Color de acento<small>Botones, enlaces y resaltados — elige uno sugerido o el que quieras</small></div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <input type="color" id="cfg-accent-picker" value="#5b8def" style="width:34px;height:30px;padding:2px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);cursor:pointer" onchange="setAccentColor(this.value)" title="Elegir color de acento">
+              <div id="cfg-accent-swatches" style="display:flex;gap:5px;flex-wrap:wrap"></div>
               <button class="config-action-btn neutral" onclick="resetAccentColor()">↺ Restablecer</button>
             </div>
           </div>
@@ -1912,10 +1965,13 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 <div class="container">
 
   <div class="dash-hero">
+    <img id="dash-hero-avatar-bg" src="" alt="" style="display:none;position:absolute;top:0;right:0;height:100%;width:auto;max-width:48%;object-fit:cover;opacity:.22;z-index:0;pointer-events:none;-webkit-mask-image:linear-gradient(to left, black 35%, transparent 100%);mask-image:linear-gradient(to left, black 35%, transparent 100%);">
+    <div style="position:relative;z-index:1">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <div class="dash-greeting" id="dash-greeting">Bienvenido 👋</div>
       <span id="dash-racha-badge" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap"></span>
     </div>
+    <div id="dash-accesos-rapidos" style="display:none;gap:6px;flex-wrap:wrap;margin:8px 0"></div>
     <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px">
       <div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:2px">
@@ -1942,6 +1998,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
         <div style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="dash-last-upd">—</div>
         <div style="font-size:11px;color:var(--text3);margin-top:6px" id="dash-month-label">—</div>
       </div>
+    </div>
     </div>
   </div>
 
@@ -4441,9 +4498,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.159.0';
-const APP_VERSION_DATE = '12/12/26 - 22:00'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '📷📊 Ahora puedes descargar como imagen o Excel: el historial de cualquier Pago/Ingreso Frecuente, el aporte a una Meta Grande, una Deuda personal (💰 Deudas) y un Servicio compartido — para mandárselo a alguien fuera de la app. También nuevo: "⬇ Exportar Excel" en Auto → Combustible con todas tus recargas de GLP/GNV y gasolina.';
+const APP_VERSION = 'v1.160.0';
+const APP_VERSION_DATE = '12/12/26 - 22:08'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🎨 Personalización: Temas predefinidos (⚪ Minimalista, 🌑 Oscuro Pro, 🌈 Colorido) y 8 colores de acento sugeridos; foto de perfil + avatar emoji + saludo personalizado del Dashboard (con galería de hasta 2 fotos extra); y Accesos rápidos (hasta 4 botones en el Dashboard) + Vistas favoritas (hasta 3 íconos anclados arriba, visibles en cualquier página) configurables desde Config → Apariencia.';
 
 // ══════════════════════════════════════════════════════
 //  CONSTANTS & STATE
@@ -4470,6 +4527,13 @@ let state={
   metasAhorro:[],        // metas de ahorro nombradas (vacaciones, auto, etc.) — ver Proyección
   customCategorias:{},   // {nombre: colorHex} — categorías extra creadas por el usuario
   ownerName:'',     // nombre del dueño configurable — vacío = usa currentUser
+  ownerAvatar:'',   // emoji de avatar configurable — vacío = usa la inicial del nombre
+  ownerAvatarImg:'', // foto de perfil (dataURL JPEG, ya redimensionada/recortada) — si está presente, reemplaza al emoji/inicial
+  ownerAvatarImgOpacity:22, // % (0-70) de qué tan visible se ve la foto de fondo detrás de los relojes del Dashboard
+  ownerAvatarImgsGaleria:[], // fotos adicionales de perfil (hasta 2, además de la activa en ownerAvatarImg) — para alternar cuál se usa
+  ownerSaludo:'', // saludo personalizado del Dashboard — vacío = usa "Buenos días/tardes/noches" automático según la hora
+  vistasFavoritas:[], // hasta 3 ids de página (del mismo catálogo que accesosRapidos) ancladas en la barra superior, visibles en CUALQUIER página
+  accesosRapidos:[], // [{icono,label,accion}] — hasta 4 accesos configurables, fijados arriba del dashboard
   tarjetas:[],      // [{id,banco,cat,pago,inicio,cierre,linea,color,movs:{}}]
   deudas:[],        // [{id,nombre,monto,currency,fecha,nota,status,fechaPago,cuentaPago}]
   combustibleGlp:[],      // recargas GLP
@@ -6337,6 +6401,13 @@ function migrateState(){
   if(!state.inversiones.colores)                        state.inversiones.colores={}; // colores personalizados por símbolo
   if(!state.projGoals)        state.projGoals={soles:20000,dolar:3000};
   if(state.ownerName===undefined) state.ownerName='';
+  if(state.ownerAvatar===undefined) state.ownerAvatar='';
+  if(state.ownerAvatarImg===undefined) state.ownerAvatarImg='';
+  if(state.ownerAvatarImgOpacity===undefined) state.ownerAvatarImgOpacity=22;
+  if(!Array.isArray(state.ownerAvatarImgsGaleria)) state.ownerAvatarImgsGaleria=[];
+  if(state.ownerSaludo===undefined) state.ownerSaludo='';
+  if(!Array.isArray(state.vistasFavoritas)) state.vistasFavoritas=[];
+  if(!Array.isArray(state.accesosRapidos)) state.accesosRapidos=[];
 }
 
 let _remoteDocExisted = null; // null=desconocido/offline, true=había doc, false=no había doc (cuenta nueva)
@@ -6580,6 +6651,7 @@ function setAccentColor(hex){
   // El patrón de fondo usa el color de acento — se recolorea solo al cambiarlo.
   const patronActivo=localStorage.getItem('nathy_mf_fondo_patron');
   if(patronActivo) aplicarFondoPersonalizado(patronActivo, parseInt(localStorage.getItem('nathy_mf_fondo_opacidad')||'8',10));
+  renderAccentSwatches();
 }
 function resetAccentColor(){
   document.documentElement.style.removeProperty('--accent');
@@ -6591,6 +6663,160 @@ function resetAccentColor(){
   if(projChart) renderProyeccion();
   const patronActivo=localStorage.getItem('nathy_mf_fondo_patron');
   if(patronActivo) aplicarFondoPersonalizado(patronActivo, parseInt(localStorage.getItem('nathy_mf_fondo_opacidad')||'8',10));
+  renderAccentSwatches();
+}
+// 8 colores sugeridos — de buen contraste tanto en tema claro como oscuro y
+// con texto blanco encima (botones), para no tener que andar probando a ojo
+// en el selector libre. El selector libre sigue ahí al lado, por si quieres
+// cualquier otro color.
+const ACCENT_SWATCHES=['#5b8def','#6366f1','#8b5cf6','#ec4899','#ef4444','#f97316','#10b981','#06b6d4'];
+function renderAccentSwatches(){
+  const cont=document.getElementById('cfg-accent-swatches');
+  if(!cont) return;
+  const actual=(getComputedStyle(document.documentElement).getPropertyValue('--accent')||'').trim().toLowerCase();
+  cont.innerHTML=ACCENT_SWATCHES.map(hex=>{
+    const activo=actual===hex.toLowerCase();
+    return `<button onclick="setAccentColor('${hex}');document.getElementById('cfg-accent-picker').value='${hex}';renderAccentSwatches();" title="${hex}" style="width:22px;height:22px;border-radius:50%;background:${hex};border:2px solid ${activo?'var(--text)':'transparent'};cursor:pointer;padding:0;flex-shrink:0"></button>`;
+  }).join('');
+}
+// ── TEMAS PREDEFINIDOS ───────────────────────────────────
+// Combinan, en un solo clic, tema claro/oscuro + color de acento + fondo —
+// en vez de que la persona tenga que ir ajustando cada cosa por separado.
+const TEMAS_PREDEFINIDOS={
+  minimalista:{ nombre:'Minimalista', theme:'light', accent:'#334155', patron:'ninguno', opacidad:8 },
+  oscuropro:  { nombre:'Oscuro Pro',  theme:'dark',  accent:'#5b8def', patron:'diagonales', opacidad:5 },
+  colorido:   { nombre:'Colorido',    theme:'dark',  accent:'#a78bfa', patron:'puntos', opacidad:10 },
+};
+function aplicarTemaPredefinido(key){
+  const t=TEMAS_PREDEFINIDOS[key];
+  if(!t) return;
+  document.documentElement.setAttribute('data-theme', t.theme);
+  localStorage.setItem('nathy_mf_theme', t.theme);
+  setAccentColor(t.accent);
+  const accentPicker=document.getElementById('cfg-accent-picker');
+  if(accentPicker) accentPicker.value=t.accent;
+  renderAccentSwatches();
+  localStorage.setItem('nathy_mf_fondo_patron', t.patron);
+  localStorage.setItem('nathy_mf_fondo_opacidad', t.opacidad);
+  aplicarFondoPersonalizado(t.patron, t.opacidad);
+  const selPatron=document.getElementById('cfg-fondo-patron'); if(selPatron) selPatron.value=t.patron;
+  const range=document.getElementById('cfg-fondo-opacidad'); if(range) range.value=t.opacidad;
+  const label=document.getElementById('cfg-fondo-opacidad-label'); if(label) label.textContent=t.opacidad+'%';
+  if(mainChart) renderChart();
+  if(projChart) renderProyeccion();
+  toast('Tema aplicado: '+t.nombre);
+}
+
+// ── ACCESOS RÁPIDOS DEL DASHBOARD ────────────────────────
+// Hasta 4 botones configurables arriba del dashboard, para ir directo a una
+// página o acción sin pasar por el menú. Catálogo fijo (solo navegación o
+// acciones ya existentes, nada que escriba datos) por simplicidad y seguridad.
+const ACCESOS_RAPIDOS_CATALOGO=[
+  {id:'finanzas',     icono:'💵', label:'Finanzas',     pagina:'finanzas'},
+  {id:'tarjetas',     icono:'💳', label:'Tarjetas',     pagina:'tarjetas'},
+  {id:'presupuesto',  icono:'📊', label:'Presupuesto',  pagina:'presupuesto'},
+  {id:'deudas',       icono:'🤝', label:'Deudas',       pagina:'deudas'},
+  {id:'hogar',        icono:'🏡', label:'Hogar',        pagina:'hogar'},
+  {id:'inversiones',  icono:'📈', label:'Inversiones',  pagina:'inversiones'},
+  {id:'calendario',   icono:'📅', label:'Calendario',   pagina:'calendario'},
+  {id:'reportes',     icono:'📄', label:'Reportes',     accion:'openReportesModal'},
+  {id:'buscar',       icono:'🔍', label:'Buscar',       accion:'abrirBusquedaGlobal'},
+];
+function renderAccesosRapidos(){
+  const cont=document.getElementById('dash-accesos-rapidos');
+  if(!cont) return;
+  const elegidos=(state.accesosRapidos||[]).map(id=>ACCESOS_RAPIDOS_CATALOGO.find(a=>a.id===id)).filter(Boolean);
+  if(!elegidos.length){ cont.style.display='none'; cont.innerHTML=''; return; }
+  cont.style.display='flex';
+  cont.innerHTML=elegidos.map(a=>
+    `<button class="btn" style="font-size:12px;padding:6px 12px" onclick="${a.pagina?`showPage('${a.pagina}')`:a.accion+'()'}">${a.icono} ${a.label}</button>`
+  ).join('')+`<button class="btn btn-icon" onclick="abrirAccesosRapidosModal()" title="Configurar accesos rápidos" style="opacity:.6">⚙️</button>`;
+}
+let editorAccesosTemp=null;
+function abrirAccesosRapidosModal(){
+  editorAccesosTemp=[...(state.accesosRapidos||[])];
+  renderAccesosRapidosEditor();
+  document.getElementById('accesos-rapidos-overlay').classList.add('open');
+}
+function closeAccesosRapidosModal(){
+  document.getElementById('accesos-rapidos-overlay').classList.remove('open');
+  editorAccesosTemp=null;
+}
+function renderAccesosRapidosEditor(){
+  const el=document.getElementById('accesos-rapidos-list');
+  el.innerHTML=ACCESOS_RAPIDOS_CATALOGO.map(a=>{
+    const marcado=editorAccesosTemp.includes(a.id);
+    return `<label style="display:flex;align-items:center;gap:8px;padding:7px 4px;font-size:13px;cursor:pointer;border-radius:6px" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
+      <input type="checkbox" ${marcado?'checked':''} onchange="toggleAccesoRapidoTemp('${a.id}',this.checked)" style="width:auto;margin:0">
+      ${a.icono} ${a.label}
+    </label>`;
+  }).join('');
+}
+function toggleAccesoRapidoTemp(id, checked){
+  if(checked){
+    if(editorAccesosTemp.length>=4){ alert('Máximo 4 accesos rápidos — desmarca uno primero.'); renderAccesosRapidosEditor(); return; }
+    editorAccesosTemp.push(id);
+  } else {
+    editorAccesosTemp=editorAccesosTemp.filter(x=>x!==id);
+  }
+  renderAccesosRapidosEditor();
+}
+// ── VISTAS FAVORITAS ANCLADAS ─────────────────────────────
+// Mismo catálogo que Accesos Rápidos (reutilizado para no duplicar
+// mantenimiento), pero esto se ancla en la barra superior (nav-right) y por
+// eso se ve en CUALQUIER página — a diferencia de Accesos Rápidos, que solo
+// vive dentro del Dashboard.
+function renderVistasFavoritas(){
+  const cont=document.getElementById('nav-vistas-favoritas');
+  if(!cont) return;
+  const elegidos=(state.vistasFavoritas||[]).map(id=>ACCESOS_RAPIDOS_CATALOGO.find(a=>a.id===id)).filter(Boolean);
+  if(!elegidos.length){ cont.style.display='none'; cont.innerHTML=''; return; }
+  cont.style.display='flex';
+  cont.innerHTML=elegidos.map(a=>
+    `<button class="eye-btn" style="font-size:15px" title="${a.label}" onclick="${a.pagina?`showPage('${a.pagina}')`:a.accion+'()'}">${a.icono}</button>`
+  ).join('');
+}
+let editorVistasFavTemp=null;
+function abrirVistasFavoritasModal(){
+  editorVistasFavTemp=[...(state.vistasFavoritas||[])];
+  renderVistasFavoritasEditor();
+  document.getElementById('vistas-favoritas-overlay').classList.add('open');
+}
+function closeVistasFavoritasModal(){
+  document.getElementById('vistas-favoritas-overlay').classList.remove('open');
+  editorVistasFavTemp=null;
+}
+function renderVistasFavoritasEditor(){
+  const el=document.getElementById('vistas-favoritas-list');
+  el.innerHTML=ACCESOS_RAPIDOS_CATALOGO.map(a=>{
+    const marcado=editorVistasFavTemp.includes(a.id);
+    return `<label style="display:flex;align-items:center;gap:8px;padding:7px 4px;font-size:13px;cursor:pointer;border-radius:6px" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
+      <input type="checkbox" ${marcado?'checked':''} onchange="toggleVistaFavTemp('${a.id}',this.checked)" style="width:auto;margin:0">
+      ${a.icono} ${a.label}
+    </label>`;
+  }).join('');
+}
+function toggleVistaFavTemp(id, checked){
+  if(checked){
+    if(editorVistasFavTemp.length>=3){ alert('Máximo 3 vistas favoritas — desmarca una primero.'); renderVistasFavoritasEditor(); return; }
+    editorVistasFavTemp.push(id);
+  } else {
+    editorVistasFavTemp=editorVistasFavTemp.filter(x=>x!==id);
+  }
+  renderVistasFavoritasEditor();
+}
+function guardarVistasFavoritas(){
+  state.vistasFavoritas=editorVistasFavTemp||[];
+  saveState();
+  renderVistasFavoritas();
+  closeVistasFavoritasModal();
+}
+function guardarAccesosRapidos(){
+  state.accesosRapidos=editorAccesosTemp||[];
+  saveState();
+  renderAccesosRapidos();
+  closeAccesosRapidosModal();
+  toast('Accesos rápidos actualizados');
 }
 
 // Ícono del botón flotante del chat IA — 100% cosmético, guardado en
@@ -6838,6 +7064,7 @@ function loadAccentColor(){
     document.documentElement.style.setProperty('--accent2', shadeColor(saved,-18));
     if(picker) picker.value=saved;
   }
+  renderAccentSwatches();
 }
 
 // ── HIDE CIFRAS ───────────────────────────────────────
@@ -9099,6 +9326,7 @@ function render(){
   updateRevisionBadge();
   updateTitles();
   renderPaisConfigBtn();
+  try{ renderVistasFavoritas(); }catch(e){ console.warn('Vistas favoritas omitidas:', e&&e.message); } // se ven en cualquier página, por eso van acá y no solo en renderDashboard
   aplicarChatIAIcono(); // sincroniza el ícono del botón flotante del chat con lo elegido en Config → Apariencia
   aplicarChatIAColor(); // sincroniza el color del botón flotante del chat con lo elegido en Config → Apariencia
   // Las siguientes son específicas de la página Finanzas — evita recalcularlas
@@ -20285,11 +20513,24 @@ function renderDashboard(){
 
   // ── Greeting ──────────────────────────────────────
   const hour = now.getHours();
-  const greet = hour<12?'Buenos días':hour<18?'Buenas tardes':'Buenas noches';
+  const saludoAuto = hour<12?'Buenos días':hour<18?'Buenas tardes':'Buenas noches';
+  // Saludo personalizable: si se escribió el suyo en Configuración →
+  // Apariencia, se usa tal cual (sin el nombre pegado al final — si lo
+  // quiere, lo escribe ella misma); si no, sigue el automático de siempre
+  // según la hora + el nombre.
+  const saludoPersonal=(state.ownerSaludo||'').trim();
+  const greet = saludoPersonal || saludoAuto;
   const name  = (state.ownerName||'').trim() || (currentUser ? currentUser.split('@')[0].replace(/^[a-z]/,ch=>ch.toUpperCase()) : '');
+  const avatar = (state.ownerAvatar||'').trim();
+  const avatarImg = (state.ownerAvatarImg||'').trim();
   const el=document.getElementById('dash-greeting');
-  if(el) el.textContent = greet+' '+name+' 👋';
+  const textoSaludo = saludoPersonal ? (greet+' 👋') : (greet+' '+name+' 👋');
+  if(el){
+    if(avatarImg) el.innerHTML = `<img src="${avatarImg}" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-5px;margin-right:6px">`+escapeHtml(textoSaludo);
+    else el.textContent = (avatar?avatar+' ':'')+textoSaludo;
+  }
   renderRachaRegistro();
+  renderAccesosRapidos();
 
   // ── Disponible actual ──────────────────────────────
   const saldoCur  = reconstructSaldoAt(curY, curM);
@@ -26217,14 +26458,202 @@ function deleteFuelRow(type, id){
 // ── NOMBRE DEL DUEÑO / BRANDING ───────────────────────
 function updateLoginBranding(){
   const name = (state.ownerName||'').trim();
-  const letter = name ? name.charAt(0).toUpperCase() : 'M';
+  const avatar = (state.ownerAvatar||'').trim();
+  const avatarImg = (state.ownerAvatarImg||'').trim();
+  const letter = name ? name.charAt(0).toUpperCase() : 'N';
   const logoEl = document.getElementById('login-logo-letter');
   const titleEl = document.getElementById('login-title');
-  if(logoEl) logoEl.textContent = letter;
+  if(logoEl){
+    // La foto de perfil (si existe) siempre gana sobre el emoji/inicial.
+    if(avatarImg) logoEl.innerHTML = `<img src="${avatarImg}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
+    else logoEl.textContent = avatar || letter;
+  }
+  // El círculo de la pantalla de PIN/Face ID (#fl-letter, "Hola, Nathy") usa
+  // la misma foto/inicial que la pantalla de correo y contraseña — un solo
+  // lugar (Config → Apariencia → "📷 Subir foto") para las dos pantallas.
+  const flLetterEl = document.getElementById('fl-letter');
+  if(flLetterEl){
+    if(avatarImg) flLetterEl.innerHTML = `<img src="${avatarImg}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
+    else flLetterEl.textContent = avatar || letter;
+  }
   if(titleEl) titleEl.textContent = name ? name+"'s Dashboard" : 'Finance Dashboard';
   // Update config display
   const cfgEl = document.getElementById('cfg-owner-name-display');
   if(cfgEl) cfgEl.textContent = name || 'Sin configurar';
+  const avEl = document.getElementById('cfg-owner-avatar');
+  if(avEl && document.activeElement!==avEl) avEl.value = avatar;
+  const saludoEl = document.getElementById('cfg-owner-saludo');
+  if(saludoEl && document.activeElement!==saludoEl) saludoEl.value = (state.ownerSaludo||'');
+  const prevEl = document.getElementById('cfg-owner-photo-preview');
+  if(prevEl) prevEl.innerHTML = avatarImg ? `<img src="${avatarImg}" style="width:100%;height:100%;object-fit:cover">` : '—';
+  const rmBtn = document.getElementById('cfg-owner-photo-remove');
+  if(rmBtn) rmBtn.style.display = avatarImg ? '' : 'none';
+  // Galería de fotos de perfil
+  const galeria=Array.isArray(state.ownerAvatarImgsGaleria)?state.ownerAvatarImgsGaleria:[];
+  const galRow=document.getElementById('cfg-owner-photo-galeria-row');
+  const galEl=document.getElementById('cfg-owner-photo-galeria');
+  if(galRow) galRow.style.display = galeria.length ? 'flex' : 'none';
+  if(galEl){
+    galEl.innerHTML=galeria.map((src,idx)=>
+      `<div style="position:relative">
+        <img src="${src}" onclick="seleccionarFotoGaleria(${idx})" title="Usar esta foto" style="width:34px;height:34px;border-radius:50%;object-fit:cover;cursor:pointer;border:1px solid var(--border)">
+        <button onclick="event.stopPropagation();eliminarFotoGaleria(${idx})" title="Eliminar de la galería" style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:var(--red);color:#fff;border:none;font-size:9px;line-height:14px;padding:0;cursor:pointer">✕</button>
+      </div>`
+    ).join('');
+  }
+  // Foto de fondo, atenuada, detrás de los relojes mundiales en la tarjeta
+  // de arriba del Dashboard — mismo campo que el avatar del login, solo se
+  // muestra/oculta según si hay foto. La transparencia es controlable
+  // (state.ownerAvatarImgOpacity, 0-70%).
+  const heroImgEl = document.getElementById('dash-hero-avatar-bg');
+  const opacityRow = document.getElementById('cfg-owner-photo-opacity-row');
+  if(heroImgEl){
+    if(avatarImg){
+      heroImgEl.src = avatarImg;
+      heroImgEl.style.display = 'block';
+      const op = (typeof state.ownerAvatarImgOpacity==='number') ? state.ownerAvatarImgOpacity : 22;
+      heroImgEl.style.opacity = (op/100);
+      const opValEl = document.getElementById('cfg-owner-photo-opacity-val');
+      if(opValEl) opValEl.textContent = op+'%';
+      const opRangeEl = document.getElementById('cfg-owner-photo-opacity');
+      if(opRangeEl && document.activeElement!==opRangeEl) opRangeEl.value = op;
+      if(opacityRow) opacityRow.style.display = 'flex';
+    } else {
+      heroImgEl.style.display = 'none';
+      heroImgEl.removeAttribute('src');
+      if(opacityRow) opacityRow.style.display = 'none';
+    }
+  }
+}
+
+// Qué tan visible se ve la foto de perfil de fondo detrás de los relojes
+// del Dashboard (0 = casi invisible, 70 = bien marcada). El slider se
+// mueve en vivo (oninput) para ver el efecto al instante, sin esperar a
+// soltar el control.
+function setOwnerAvatarImgOpacity(value){
+  let v = parseInt(value,10);
+  if(isNaN(v)) v = 22;
+  v = Math.max(0, Math.min(70, v));
+  state.ownerAvatarImgOpacity = v;
+  saveState();
+  const heroImgEl = document.getElementById('dash-hero-avatar-bg');
+  if(heroImgEl) heroImgEl.style.opacity = (v/100);
+  const opValEl = document.getElementById('cfg-owner-photo-opacity-val');
+  if(opValEl) opValEl.textContent = v+'%';
+}
+
+// Avatar (emoji) configurable — se muestra en vez de la inicial en el
+// círculo del login y junto al saludo del dashboard. Vacío = usa la inicial.
+// (Si hay una foto de perfil configurada, esta queda ignorada — ver abajo.)
+function setOwnerAvatar(valor){
+  const v=(valor||'').trim().slice(0,4);
+  state.ownerAvatar=v;
+  saveState();
+  updateLoginBranding();
+  if(document.getElementById('page-dashboard')&&document.getElementById('page-dashboard').classList.contains('active')){
+    renderDashboard();
+  }
+  toast(v?'Avatar actualizado':'Avatar restablecido (se usa tu inicial)');
+}
+
+// Saludo personalizable del Dashboard — reemplaza el "Buenos días/tardes/
+// noches" automático si se escribe el suyo; vacío = vuelve al automático.
+// A diferencia del nombre/avatar, al ser un saludo libre NO se le pega el
+// nombre automáticamente al final (si lo quiere, lo escribe).
+function setOwnerSaludo(valor){
+  const v=limpiarNombreSeguro(valor||'').slice(0,40);
+  state.ownerSaludo=v;
+  saveState();
+  const input=document.getElementById('cfg-owner-saludo');
+  if(input) input.value=v;
+  if(document.getElementById('page-dashboard')&&document.getElementById('page-dashboard').classList.contains('active')){
+    renderDashboard();
+  }
+  toast(v?'Saludo actualizado':'Saludo restablecido (automático según la hora)');
+}
+
+// Foto de perfil real (ej. una captura de tu Memoji/Bitmoji, o cualquier
+// foto). Tiene prioridad sobre el avatar de emoji y la inicial. Se procesa
+// 100% en el navegador: se recorta a un cuadrado centrado ("cover", sin
+// deformar) y se reduce a 200×200 en JPEG antes de guardarla — nunca se
+// guarda el archivo original — para no inflar el documento de Firestore
+// con fotos de varios MB (el estado completo se sincroniza seguido).
+function setOwnerAvatarImg(file){
+  if(!file) return;
+  if(!/^image\//.test(file.type)){ alert('Elige un archivo de imagen (JPG, PNG, HEIC, etc.).'); return; }
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const size = 200; // tamaño final, cuadrado
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side)/2, sy = (img.height - side)/2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        if(dataUrl.length > 350000){ alert('La foto quedó muy pesada incluso comprimida. Prueba con otra imagen (ideal: una foto cuadrada o casi cuadrada).'); return; }
+        // Galería: si ya había una foto activa, no se pierde — pasa a la
+        // galería (hasta 2 extra) para poder volver a elegirla después, en
+        // vez de reemplazarla sin más.
+        if(state.ownerAvatarImg && state.ownerAvatarImg!==dataUrl){
+          if(!Array.isArray(state.ownerAvatarImgsGaleria)) state.ownerAvatarImgsGaleria=[];
+          state.ownerAvatarImgsGaleria.unshift(state.ownerAvatarImg);
+          state.ownerAvatarImgsGaleria=state.ownerAvatarImgsGaleria.slice(0,2);
+        }
+        state.ownerAvatarImg = dataUrl;
+        saveState();
+        updateLoginBranding();
+        if(document.getElementById('page-dashboard')&&document.getElementById('page-dashboard').classList.contains('active')) renderDashboard();
+        toast('Foto de perfil actualizada');
+      }catch(err){ alert('No se pudo procesar esa imagen: '+err.message); }
+    };
+    img.onerror = ()=>alert('No se pudo leer esa imagen. Prueba con otro archivo.');
+    img.src = e.target.result;
+  };
+  reader.onerror = ()=>alert('No se pudo leer el archivo.');
+  reader.readAsDataURL(file);
+}
+function removeOwnerAvatarImg(){
+  // Si hay fotos en la galería, la primera pasa a ser la activa, en vez de
+  // quedar sin foto de una — así no se "pierde" la galería armada.
+  const galeria=Array.isArray(state.ownerAvatarImgsGaleria)?state.ownerAvatarImgsGaleria:[];
+  if(galeria.length){
+    state.ownerAvatarImg = galeria[0];
+    state.ownerAvatarImgsGaleria = galeria.slice(1);
+  } else {
+    state.ownerAvatarImg = '';
+  }
+  saveState();
+  updateLoginBranding();
+  if(document.getElementById('page-dashboard')&&document.getElementById('page-dashboard').classList.contains('active')) renderDashboard();
+  toast(state.ownerAvatarImg?'Foto quitada — se usa la siguiente de tu galería':'Foto de perfil quitada — se usa tu avatar/inicial de nuevo');
+}
+// Intercambia la foto activa con una de la galería (clic en una miniatura).
+function seleccionarFotoGaleria(idx){
+  const galeria=Array.isArray(state.ownerAvatarImgsGaleria)?state.ownerAvatarImgsGaleria:[];
+  if(idx<0||idx>=galeria.length) return;
+  const nuevaActiva=galeria[idx];
+  const nuevaGaleria=galeria.slice();
+  nuevaGaleria.splice(idx,1);
+  if(state.ownerAvatarImg) nuevaGaleria.unshift(state.ownerAvatarImg);
+  state.ownerAvatarImg=nuevaActiva;
+  state.ownerAvatarImgsGaleria=nuevaGaleria.slice(0,2);
+  saveState();
+  updateLoginBranding();
+  if(document.getElementById('page-dashboard')&&document.getElementById('page-dashboard').classList.contains('active')) renderDashboard();
+  toast('Foto de perfil cambiada');
+}
+function eliminarFotoGaleria(idx){
+  const galeria=Array.isArray(state.ownerAvatarImgsGaleria)?state.ownerAvatarImgsGaleria:[];
+  if(idx<0||idx>=galeria.length) return;
+  galeria.splice(idx,1);
+  state.ownerAvatarImgsGaleria=galeria;
+  saveState();
+  updateLoginBranding();
+  toast('Foto eliminada de la galería');
 }
 
 function editOwnerName(){
@@ -32233,13 +32662,18 @@ function seedDemo(){
     if(cached){
       const parsed = JSON.parse(cached);
       const name = (parsed.ownerName||'').trim();
-      if(name){
-        const letter = name.charAt(0).toUpperCase();
+      const avatar = (parsed.ownerAvatar||'').trim();
+      const avatarImg = (parsed.ownerAvatarImg||'').trim();
+      if(name || avatarImg){
+        const letter = name ? name.charAt(0).toUpperCase() : 'N';
         document.addEventListener('DOMContentLoaded', function(){
           const logoEl = document.getElementById('login-logo-letter');
           const titleEl = document.getElementById('login-title');
-          if(logoEl) logoEl.textContent = letter;
-          if(titleEl) titleEl.textContent = name+"'s Dashboard";
+          if(logoEl){
+            if(avatarImg) logoEl.innerHTML = `<img src="${avatarImg}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
+            else logoEl.textContent = avatar || letter;
+          }
+          if(titleEl && name) titleEl.textContent = name+"'s Dashboard";
         });
       }
     }
@@ -32250,6 +32684,16 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.160.0",
+  "fecha": "12/12/26",
+  "cambios": [
+   "🎨 Nuevo en Config → Apariencia: \"Temas predefinidos\" (⚪ Minimalista, 🌑 Oscuro Pro, 🌈 Colorido — aplican tema + acento + fondo en un clic) y 8 colores de acento sugeridos junto al selector libre.",
+   "📷 Nuevo: foto de perfil (reemplaza el emoji/inicial en el login y el saludo del Dashboard, con galería de hasta 2 fotos extra para alternar) y avatar emoji configurable.",
+   "💬 Nuevo: saludo personalizado del Dashboard — reemplaza el \"Buenos días/tardes/noches\" automático si escribes el tuyo.",
+   "⚡📌 Nuevo: \"Accesos rápidos\" (hasta 4 botones arriba del Dashboard para ir directo a lo que más usas) y \"Vistas favoritas\" (hasta 3 íconos anclados en la barra de arriba, visibles en cualquier página) — ambos configurables desde Config → Apariencia."
+  ]
+ },
  {
   "v": "v1.159.0",
   "fecha": "12/12/26",
@@ -35218,6 +35662,31 @@ if(state.projGoals){
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button class="btn" onclick="closeDMLiquidarModal()">Cancelar</button>
       <button class="btn btn-primary" id="dml-apply" onclick="dmAplicarLiquidacion()">🏁 Liquidar deuda</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ACCESOS RÁPIDOS -->
+<div class="modal-overlay" id="accesos-rapidos-overlay" onclick="if(event.target===this)closeAccesosRapidosModal()">
+  <div class="modal modal-sm">
+    <div class="modal-title"><span>⚡ Accesos rápidos</span><button class="modal-close" onclick="closeAccesosRapidosModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Elige hasta 4 — aparecen como botones arriba del dashboard, para ir directo sin usar el menú.</div>
+    <div id="accesos-rapidos-list" style="display:flex;flex-direction:column;gap:4px;max-height:55vh;overflow-y:auto"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <button class="btn btn-primary" onclick="guardarAccesosRapidos()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL VISTAS FAVORITAS — como Accesos rápidos, pero anclados en la
+     barra superior y visibles en CUALQUIER página, no solo el Dashboard -->
+<div class="modal-overlay" id="vistas-favoritas-overlay" onclick="if(event.target===this)closeVistasFavoritasModal()">
+  <div class="modal modal-sm">
+    <div class="modal-title"><span>📌 Vistas favoritas</span><button class="modal-close" onclick="closeVistasFavoritasModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Elige hasta 3 — quedan ancladas como íconos en la barra de arriba, visibles sin importar en qué página estés.</div>
+    <div id="vistas-favoritas-list" style="display:flex;flex-direction:column;gap:4px;max-height:55vh;overflow-y:auto"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <button class="btn btn-primary" onclick="guardarVistasFavoritas()">💾 Guardar</button>
     </div>
   </div>
 </div>
