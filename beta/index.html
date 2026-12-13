@@ -1730,6 +1730,10 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
                 <option value="cuadricula">▦ Cuadrícula</option>
                 <option value="diagonales">⟋ Líneas diagonales</option>
                 <option value="ondas">〜 Ondas</option>
+                <option value="cruces">✛ Cruces</option>
+                <option value="rombos">◇ Rombos</option>
+                <option value="hexagonos">⬡ Hexágonos</option>
+                <option value="tablero">▣ Tablero</option>
               </select>
             </div>
             <div style="display:flex;gap:8px;align-items:center;font-size:11px;color:var(--text3)">
@@ -1802,6 +1806,10 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
               <button class="config-action-btn neutral" style="font-size:10px" onclick="descargarPlantillaHistoricoExcel()" title="Descargar plantilla en blanco">📥 Plantilla</button>
               <button class="config-action-btn neutral" onclick="openHistoricoModal();closeConfig()">🗂 Cargar</button>
             </div>
+          </div>
+          <div class="config-row" id="cfg-offline-row" style="display:none">
+            <div class="config-row-label">Modo sin conexión<small>Si la app se queda pegada en una versión vieja o se ve rara, borra esto y recarga</small></div>
+            <button class="config-action-btn neutral" onclick="borrarCacheSinConexion()">🧹 Borrar caché</button>
           </div>
         </div>
 
@@ -4671,9 +4679,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.170.0';
-const APP_VERSION_DATE = '13/12/26 - 00:09'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA — nuevo widget de Dashboard: «💳⚠️ Línea de crédito alta» — avisa cuando una tarjeta supera el 70% de su línea, con cuánto te queda libre y acceso directo a esa tarjeta. Se activa desde «Personalizar widgets», igual que los demás.';
+const APP_VERSION = 'v1.171.0';
+const APP_VERSION_DATE = '13/12/26 - 00:12'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA — 2 novedades: (1) 4 patrones de fondo nuevos en Apariencia (Cruces, Rombos, Hexágonos, Tablero), junto a los 4 que ya había; (2) modo sin conexión — la app ahora se guarda para poder abrirse aunque no haya internet (y la base de datos encola tus cambios hasta que vuelva la señal), con un botón «🧹 Borrar caché» en Config → Datos por si alguna vez se queda pegada en una versión vieja.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -4722,6 +4730,41 @@ if(IS_BETA){
     };
     if(document.body) add(); else document.addEventListener('DOMContentLoaded', add);
   })();
+}
+
+// Modo sin internet (parte 2, junto con enablePersistence en initFirebase())
+// — registra sw.js para que la propia página quede guardada y pueda abrirse
+// sin conexión. Corre en beta Y en producción por igual: cada una tiene su
+// propio sw.js en su propia carpeta (beta/sw.js y sw.js), así que el
+// navegador los registra con el alcance correcto automáticamente — no hacen
+// falta rutas absolutas ni distinguir entorno acá.
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(e=>console.warn('No se pudo activar el modo sin conexión (service worker):', e));
+  });
+}
+// Muestra el botón de "Borrar caché" en Config → Datos (ver cfg-offline-row
+// más arriba).
+document.addEventListener('DOMContentLoaded', ()=>{
+  const r=document.getElementById('cfg-offline-row'); if(r) r.style.display='';
+});
+// Válvula de seguridad del modo sin conexión: desregistra el service worker
+// y borra todo lo que haya guardado (la página y los recursos externos
+// cacheados), por si alguna vez la app se queda mostrando una versión vieja
+// o se comporta raro. Después recarga normal (ya sin el service worker).
+async function borrarCacheSinConexion(){
+  if(!confirm('¿Borrar la caché del modo sin conexión y recargar? Esto no afecta tus datos (solo los archivos guardados de la app).')) return;
+  try{
+    if('serviceWorker' in navigator){
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r=>r.unregister()));
+    }
+    if('caches' in window){
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k=>caches.delete(k)));
+    }
+  }catch(e){ console.warn('Error borrando la caché sin conexión:', e); }
+  location.reload();
 }
 
 // Envuelve una referencia de Firestore (CollectionReference/DocumentReference/
@@ -7506,8 +7549,19 @@ const BG_PATTERNS={
     const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><path d='M0 10 Q10 0 20 10 T40 10' stroke='${c}' stroke-width='1.5' fill='none'/></svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   },
+  // ── 4 patrones nuevos ──
+  cruces:(c)=>{
+    const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><path d='M11 5v12M5 11h12' stroke='${c}' stroke-width='1.3' fill='none'/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  },
+  rombos:(c)=>`repeating-linear-gradient(45deg, ${c} 0, ${c} 1px, transparent 1px, transparent 16px), repeating-linear-gradient(-45deg, ${c} 0, ${c} 1px, transparent 1px, transparent 16px)`,
+  hexagonos:(c)=>{
+    const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='28' height='24'><path d='M7 1 L21 1 L28 12 L21 23 L7 23 L0 12 Z' stroke='${c}' stroke-width='1' fill='none'/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  },
+  tablero:(c)=>`repeating-conic-gradient(${c} 0% 25%, transparent 0% 50%)`,
 };
-const BG_PATTERN_SIZE={ninguno:'auto', puntos:'20px 20px', cuadricula:'24px 24px', diagonales:'auto', ondas:'40px 20px'};
+const BG_PATTERN_SIZE={ninguno:'auto', puntos:'20px 20px', cuadricula:'24px 24px', diagonales:'auto', ondas:'40px 20px', cruces:'22px 22px', rombos:'32px 32px', hexagonos:'28px 24px', tablero:'20px 20px'};
 function aplicarFondoPersonalizado(patron, opacidad){
   const accentHex=(getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#5b8def').trim();
   const rgb=hexToRgb(/^#[0-9a-fA-F]{6}$/.test(accentHex)?accentHex:'#5b8def');
@@ -33866,6 +33920,14 @@ function seedDemo(){
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
  {
+  "v": "v1.171.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "🖼️ 4 patrones de fondo nuevos: Cruces, Rombos, Hexágonos y Tablero, junto a los 4 que ya había.",
+   "📶 Modo sin conexión: la app se guarda para poder abrirse sin internet (y Firestore encola tus cambios hasta que vuelva la señal), con botón «🧹 Borrar caché» en Config → Datos. Porteado de la app de Miguel."
+  ]
+ },
+ {
   "v": "v1.170.0",
   "fecha": "13/12/26",
   "cambios": [
@@ -35241,7 +35303,7 @@ window.addEventListener('beforeunload', ()=>actualizarUltimaActividadSesion(true
 })();
 
 // Init Firebase then load state
-function initFirebase(){
+async function initFirebase(){
   const firebaseConfig = {
     apiKey: "AIzaSyAKQgyKwtT4Gd_Ndnd6AQ7rJl9ZZyVnhQ4",
     authDomain: "finanzasnathy-ee3fb.firebaseapp.com",
@@ -35255,6 +35317,18 @@ function initFirebase(){
     db = firebase.firestore();
     // Red de seguridad: si algún objeto llega con un campo undefined, Firestore lo omite en vez de rechazar la escritura completa.
     try{ db.settings({ignoreUndefinedProperties:true}); }catch(e){ console.warn('No se pudo aplicar ignoreUndefinedProperties:', e); }
+    // Modo sin internet (parte 1 de 2, junto con sw.js) — cachea las lecturas
+    // en IndexedDB y encola las escrituras mientras no hay conexión (se
+    // sincronizan solas al volver). Tiene que activarse ANTES de cualquier
+    // otra operación sobre `db` (antes incluso de crear DOC_REF), si no,
+    // Firestore la rechaza. synchronizeTabs:true permite tener la app abierta
+    // en más de una pestaña del mismo navegador sin que choquen.
+    try{ await db.enablePersistence({synchronizeTabs:true}); }
+    catch(e){
+      if(e && e.code==='failed-precondition') console.warn('Modo sin conexión no disponible: hay otra pestaña de la app abierta sin sincronizar.');
+      else if(e && e.code==='unimplemented') console.warn('Este navegador no soporta guardar datos sin conexión.');
+      else console.warn('No se pudo activar el modo sin conexión:', e);
+    }
     // En beta: a partir de acá, cualquier escritura (directa o via DOC_REF,
     // que se crea a partir de `db`) queda bloqueada — ver _betaGuardRef().
     if(IS_BETA) db = _betaGuardRef(db);
