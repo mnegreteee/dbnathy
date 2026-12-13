@@ -643,6 +643,9 @@ select.ct-otras{background-color:var(--bg4);color:var(--text3);}
 .tc-grouped-stat{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
 .tc-grouped-stat-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;}
 .tc-grouped-stat-val{font-family:var(--mono);font-size:15px;font-weight:700;}
+.tc-grouped-stat-breakdown{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);flex-direction:column;gap:4px;}
+.tc-grouped-stat-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--text2);}
+.tc-grouped-stat-sub-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tc-group-block{margin-bottom:14px;}
 .tc-group-head{display:flex;justify-content:space-between;align-items:center;padding:6px 2px;border-bottom:1px solid var(--border);margin-bottom:4px;}
 .tc-group-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;}
@@ -1600,6 +1603,27 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
             <div style="display:flex;align-items:center;gap:6px">
               <input type="color" id="cfg-chatia-color" value="#25d366" style="width:34px;height:30px;padding:2px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);cursor:pointer" onchange="setChatIAColor(this.value)" title="Elegir color del botón de chat">
               <button class="config-action-btn neutral" onclick="resetChatIAColor()">↺ Restablecer</button>
+            </div>
+          </div>
+          <div class="config-row" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div class="config-row-label">Color: cuotas que te reponen <span style="font-size:13px">👤</span><small>Pinta todo el consumo cuando vinculaste "¿Alguien te repone esto?" en Mis Cuotas Activas</small></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <input type="color" id="cfg-tc-tint-repo" value="#a78bfa" style="width:34px;height:30px;padding:2px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);cursor:pointer" onchange="setTCTintColor('repo',this.value)" title="Elegir color">
+              <button class="config-action-btn neutral" onclick="resetTCTintColor('repo')">↺ Restablecer</button>
+            </div>
+          </div>
+          <div class="config-row" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div class="config-row-label">Color: descuento de pago frecuente <span style="font-size:13px">➖</span><small>Pinta todo el consumo cuando lo vinculaste a "¿Descontar este gasto de un pago frecuente?"</small></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <input type="color" id="cfg-tc-tint-pf" value="#2dd4bf" style="width:34px;height:30px;padding:2px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);cursor:pointer" onchange="setTCTintColor('pf',this.value)" title="Elegir color">
+              <button class="config-action-btn neutral" onclick="resetTCTintColor('pf')">↺ Restablecer</button>
+            </div>
+          </div>
+          <div class="config-row" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div class="config-row-label">Color: cargo a deuda de una persona <span style="font-size:13px">🤝</span><small>Pinta todo el consumo cuando lo vinculaste a "¿Cargar a la deuda de una persona?"</small></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <input type="color" id="cfg-tc-tint-deuda" value="#f472b6" style="width:34px;height:30px;padding:2px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);cursor:pointer" onchange="setTCTintColor('deuda',this.value)" title="Elegir color">
+              <button class="config-action-btn neutral" onclick="resetTCTintColor('deuda')">↺ Restablecer</button>
             </div>
           </div>
           <div class="config-row" style="flex-direction:column;align-items:stretch;gap:8px">
@@ -4524,9 +4548,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.163.0';
-const APP_VERSION_DATE = '12/12/26 - 23:39'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 Nuevo: modo beta (versión de prueba, en /beta/) para probar cosas antes de que lleguen a tu app real — mismo mecanismo que ya usa la app de Miguel. Entra a tu app real con datos reales, pero ninguna escritura (agregar, editar, borrar) llega de verdad a tu cuenta — todo queda bloqueado, con un banner naranja arriba que lo avisa.';
+const APP_VERSION = 'v1.164.0';
+const APP_VERSION_DATE = '12/12/26 - 23:46'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA: en Tarjetas → Consumos → Agrupado, "Pendiente este mes" ahora se puede desglosar en "Asume [persona] / Tu parte" cuando tienes compras vinculadas a "¿Alguien te repone esto?" (colapsado por defecto). Además, en ⚙ Configurar → Apariencia puedes elegir el color con que se pinta (semitransparente) todo un consumo cuando está vinculado a una reposición 👤, a un descuento de pago frecuente ➖, o a un cargo a la deuda de una persona 🤝.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -7028,6 +7052,81 @@ function resetChatIAColor(){
   toast('Color restablecido');
 }
 
+// ── Color de tinte para consumos vinculados (reposición / descuento de PF /
+// cargo a deuda) — 100% cosmético, guardado en localStorage (por
+// dispositivo). Mismo mecanismo que en financedb (12/12/26).
+const TC_TINT_DEFAULTS={repo:'#a78bfa', pf:'#2dd4bf', deuda:'#f472b6'};
+function getTCTintColor(tipo){
+  try{ return localStorage.getItem('nathy_mf_tc_tint_'+tipo) || TC_TINT_DEFAULTS[tipo]; }catch(e){ return TC_TINT_DEFAULTS[tipo]; }
+}
+function setTCTintColor(tipo, hex){
+  if(!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+  try{ localStorage.setItem('nathy_mf_tc_tint_'+tipo, hex); }catch(e){ console.warn('Cálculo omitido por error:', e&&e.message); }
+  if(document.getElementById('page-tarjetas').classList.contains('active') && currentTCId) renderTCDetail();
+  toast('Color actualizado');
+}
+function resetTCTintColor(tipo){
+  try{ localStorage.removeItem('nathy_mf_tc_tint_'+tipo); }catch(e){ console.warn('Cálculo omitido por error:', e&&e.message); }
+  const picker=document.getElementById('cfg-tc-tint-'+tipo);
+  if(picker) picker.value=TC_TINT_DEFAULTS[tipo];
+  if(document.getElementById('page-tarjetas').classList.contains('active') && currentTCId) renderTCDetail();
+  toast('Color restablecido');
+}
+function aplicarTCTintColors(){
+  ['repo','pf','deuda'].forEach(tipo=>{
+    const picker=document.getElementById('cfg-tc-tint-'+tipo);
+    if(picker) picker.value=getTCTintColor(tipo);
+  });
+}
+// Dentro de una compra a cuotas, el vínculo con un Pago Frecuente o con una
+// deuda se guarda SOLO en la cuota 1 (ver aplicarDescuentoPF/saveTCMov), pero
+// cubre la compra completa — así que para pintar cualquier cuota de esa
+// compra hay que encontrar el id de su cuota 1, en cualquier mes de la
+// tarjeta (no solo el mes que se está mirando).
+function grupoCuotaPrimerCuotaId(tarjeta, grupoCuotaId){
+  if(!tarjeta || !tarjeta.movs || !grupoCuotaId) return null;
+  for(const mk in tarjeta.movs){
+    const hit=(tarjeta.movs[mk]||[]).find(mv=>mv.grupoCuotaId===grupoCuotaId && mv.cuotaNumero===1);
+    if(hit) return hit.id;
+  }
+  return null;
+}
+// Determina si un consumo de tarjeta está vinculado por alguno de los 3
+// mecanismos y con qué color/nombre pintarlo. Prioridad si coincide más de
+// uno (son independientes, nada impide tener dos a la vez): reposición >
+// deuda > descuento de PF.
+function tcMovVinculoTint(m){
+  if(m.grupoCuotaId){
+    const repo=cuotasRepoDe(m.grupoCuotaId);
+    if(repo) return {tipo:'repo', color:getTCTintColor('repo'), nombre:repo.persona};
+  }
+  const tarjeta=getTarjeta(currentTCId);
+  const origenId=m.grupoCuotaId?(grupoCuotaPrimerCuotaId(tarjeta, m.grupoCuotaId)||m.id):m.id;
+  const vinc=vinculosPorOrigenWeb(origenId);
+  if(vinc.deudaId){
+    const d=(state.deudas||[]).find(x=>x.id===vinc.deudaId);
+    return {tipo:'deuda', color:getTCTintColor('deuda'), nombre:d?d.nombre:''};
+  }
+  if(vinc.pfId){
+    const pf=(state.pagosFrecuentes||[]).find(p=>p.id===vinc.pfId);
+    return {tipo:'pf', color:getTCTintColor('pf'), nombre:pf?pf.nombre:''};
+  }
+  return null;
+}
+function tcVinculoTintBg(vinc){
+  if(!vinc) return '';
+  const rgb=hexToRgb(vinc.color);
+  return `rgba(${rgb.r},${rgb.g},${rgb.b},0.16)`;
+}
+// El badge de 👤 (reposición) ya existe — ver tcCuotaRepoBadgeHtml. Este es
+// solo para los otros dos tipos, que antes no tenían ningún indicador visual.
+function tcVinculoBadgeHtml(vinc){
+  if(!vinc || vinc.tipo==='repo') return '';
+  if(vinc.tipo==='deuda') return ` <span title="Cargado a la deuda de ${escapeHtml(vinc.nombre||'alguien')}" style="font-size:11px;cursor:help">🤝</span>`;
+  if(vinc.tipo==='pf') return ` <span title="Descontando de: ${escapeHtml(vinc.nombre||'un pago frecuente')}" style="font-size:11px;cursor:help">➖</span>`;
+  return '';
+}
+
 // ── Personalización del cursor y del ícono de instalación ───────────────────
 // 100% cosmético y guardado en localStorage (por dispositivo, no se
 // sincroniza por Firestore) — mismo criterio que el ícono/color del chat IA
@@ -9480,6 +9579,7 @@ function render(){
   try{ actualizarNavScrollHint(); }catch(e){ console.warn('Aviso de scroll del menú omitido:', e&&e.message); }
   aplicarChatIAIcono(); // sincroniza el ícono del botón flotante del chat con lo elegido en Config → Apariencia
   aplicarChatIAColor(); // sincroniza el color del botón flotante del chat con lo elegido en Config → Apariencia
+  try{ aplicarTCTintColors(); }catch(e){ console.warn('Colores de vínculo omitidos:', e&&e.message); }
   // Las siguientes son específicas de la página Finanzas — evita recalcularlas
   // (incl. la tabla anual, que reconstruye saldos de los 12 meses) cuando el
   // usuario está viendo otra página, donde ese trabajo sería invisible.
@@ -17587,9 +17687,10 @@ function tcCuotaRepoBadgeHtml(m){
 function tcMovTableRow(m, cardCur){
   const mCur=m.currency||cardCur;
   const mFmt=tcMovAmountFmt(m,cardCur);
-  return `<tr class="${m.pagado?'paid-row':''}" id="tc-row-${m.id}">
+  const vinc=tcMovVinculoTint(m);
+  return `<tr class="${m.pagado?'paid-row':''}" id="tc-row-${m.id}"${vinc?` style="background:${tcVinculoTintBg(vinc)}"`:''}>
     <td><input type="checkbox" class="tc-check tc-sel-cb" data-id="${m.id}" data-monto="${m.monto}" data-currency="${mCur}" onchange="onTCSelChange()"></td>
-    <td>${escapeHtml(m.desc)}${m.note?` <span title="${escapeHtml(m.note)}" style="font-size:11px;cursor:help">📝</span>`:''}${m.paisCode?` <span title="${escapeHtml(m.pais||'')}">${codigoPaisAEmoji(m.paisCode)}</span>`:''}${tcCuotaRepoBadgeHtml(m)}</td>
+    <td>${escapeHtml(m.desc)}${m.note?` <span title="${escapeHtml(m.note)}" style="font-size:11px;cursor:help">📝</span>`:''}${m.paisCode?` <span title="${escapeHtml(m.pais||'')}">${codigoPaisAEmoji(m.paisCode)}</span>`:''}${tcCuotaRepoBadgeHtml(m)}${tcVinculoBadgeHtml(vinc)}</td>
     <td style="font-family:var(--mono);font-size:11px;color:var(--text2)">${fmtFechaDDMMYYYY(m.fecha)}${m.hora?`<br><span style="color:var(--text3);font-size:10px">${m.hora}</span>`:''}</td>
     <td style="font-size:11px;color:${m.cat?'var(--text2)':'var(--text3)'}">${m.cat||'Sin categoría'}${ubicPinCatHtml('tc',m.id,m.ubicacion)}${m.monto>0?horasVidaPillHtml(m,gsPen(m.monto,mCur)):''}</td>
     <td><input type="checkbox" class="tc-paid-check" ${m.pagado?'checked':''} onchange="toggleTCPaid('${m.id}',this.checked,this)" title="Marcar como pagado">${m.metodoPago==='puntos'?'<span title="Pagado con puntos" style="font-size:11px;margin-left:3px">🎁</span>':''}</td>
@@ -17613,10 +17714,12 @@ function tcMovCardHtml(m, cardCur){
   const mFmt=tcMovAmountFmt(m,cardCur);
   const mCur=m.currency||cardCur;
   const catColor=tcCatColor(m.cat);
-  return `<div class="tc-mov-card ${m.pagado?'paid-row':''}" id="tc-row-${m.id}" style="--catcolor:${catColor}">
+  const vinc=tcMovVinculoTint(m);
+  const tintStyle=vinc?`;background:${tcVinculoTintBg(vinc)}`:'';
+  return `<div class="tc-mov-card ${m.pagado?'paid-row':''}" id="tc-row-${m.id}" style="--catcolor:${catColor}${tintStyle}">
     <input type="checkbox" class="tc-check tc-sel-cb" id="tc-cb-${m.id}" data-id="${m.id}" data-monto="${m.monto}" data-currency="${m.currency||cardCur}" onchange="onTCSelChange()">
     <div class="tc-mov-card-body" onclick="document.getElementById('tc-cb-${m.id}').click()">
-      <div class="tc-mov-card-desc">${escapeHtml(m.desc)}${m.note?` <span title="${escapeHtml(m.note)}" style="font-size:11px;cursor:help">📝</span>`:''}${m.paisCode?` <span title="${escapeHtml(m.pais||'')}">${codigoPaisAEmoji(m.paisCode)}</span>`:''}${tcCuotaRepoBadgeHtml(m)}</div>
+      <div class="tc-mov-card-desc">${escapeHtml(m.desc)}${m.note?` <span title="${escapeHtml(m.note)}" style="font-size:11px;cursor:help">📝</span>`:''}${m.paisCode?` <span title="${escapeHtml(m.pais||'')}">${codigoPaisAEmoji(m.paisCode)}</span>`:''}${tcCuotaRepoBadgeHtml(m)}${tcVinculoBadgeHtml(vinc)}</div>
       <div class="tc-mov-card-meta">
         <span>${fmtFechaDDMMYYYY(m.fecha)}${m.hora?' · '+m.hora:''}</span>
         <span class="tc-mov-pill">${m.cat||'Sin categoría'}</span>${ubicPinCatHtml('tc',m.id,m.ubicacion)}
@@ -17657,13 +17760,59 @@ function tcGroupBlockHtml(label, movs, cardCur){
     <div class="tc-cards-wrap">${items}</div>
   </div>`;
 }
+function tcGroupedBreakdownAbierto(){ try{ return localStorage.getItem('nathy_mf_tc_grouped_breakdown_abierto')==='1'; }catch(e){ return false; } }
+function toggleTCGroupedBreakdown(){
+  try{ localStorage.setItem('nathy_mf_tc_grouped_breakdown_abierto', tcGroupedBreakdownAbierto()?'0':'1'); }catch(e){ console.warn('No se pudo guardar la preferencia:', e&&e.message); }
+  const abierto=tcGroupedBreakdownAbierto();
+  const body=document.getElementById('tc-grouped-breakdown-body'), chev=document.getElementById('tc-grouped-breakdown-chev'), cab=document.getElementById('tc-grouped-breakdown-cab');
+  if(body) body.style.display=abierto?'flex':'none';
+  if(chev) chev.classList.toggle('c', !abierto);
+  if(cab){ cab.setAttribute('aria-expanded', String(abierto)); cab.title=abierto?'Contraer':'Expandir'; }
+}
+// Separa los consumos PENDIENTES de este mes entre "lo que asume otra
+// persona" (cuotas de compras vinculadas vía "¿Alguien te repone esto?" —
+// ver cuotasRepoDe) y "lo mío" (el resto). Se cuenta como "asume" apenas la
+// compra está vinculada, haya o no esa persona registrado todavía el pago de
+// este mes en particular (eso es un estado mensual aparte — ver
+// cuotaFueRepuesta/tcCuotaRepoBadgeHtml — pero la responsabilidad de fondo ya
+// es de esa persona desde que se creó el vínculo).
+function tcMovGroupedAsignacion(pendientes, cardCur){
+  const asume={pen:0,usd:0}, mio={pen:0,usd:0};
+  const personas=new Set();
+  pendientes.forEach(m=>{
+    const repo=m.grupoCuotaId?cuotasRepoDe(m.grupoCuotaId):null;
+    const cur=m.currency||cardCur||'PEN';
+    const bucket=repo?asume:mio;
+    if(cur==='USD') bucket.usd+=m.monto; else bucket.pen+=m.monto;
+    if(repo) personas.add(repo.persona);
+  });
+  return {asume,mio,personas:[...personas]};
+}
 function buildTCMovGroupedHtml(movs, cardCur){
   const pendientes=movs.filter(m=>!m.pagado);
   const pagados=movs.filter(m=>m.pagado);
   const sumP=sumTCByCurrency(pendientes,cardCur);
   const sumG=sumTCByCurrency(pagados,cardCur);
+  const asig=tcMovGroupedAsignacion(pendientes,cardCur);
+  const hayAsumido=asig.personas.length>0 && (asig.asume.pen!==0 || asig.asume.usd!==0);
+  const personaLabel=asig.personas.length===1?escapeHtml(asig.personas[0]):(asig.personas.length>1?'varias personas':'');
+  // Colapsado por defecto (y recordado por localStorage) para que el
+  // recuadro no se vea desbalanceado contra "Ya pagado" cuando el usuario no
+  // necesita ver el desglose en ese momento — se expande con un toque.
+  const abierto=tcGroupedBreakdownAbierto();
+  // El toggle vive en el propio label "Pendiente este mes" (no en una fila
+  // aparte debajo del monto) — así, colapsado, el recuadro queda exactamente
+  // del mismo alto que "Ya pagado", sin ninguna línea extra.
+  const labelPendiente=hayAsumido
+    ? `<div class="tc-grouped-stat-label" id="tc-grouped-breakdown-cab" role="button" tabindex="0" aria-expanded="${abierto}" title="${abierto?'Contraer desglose':'Ver desglose: Asume '+personaLabel+' / Tu parte'}" onclick="toggleTCGroupedBreakdown()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTCGroupedBreakdown()}" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:4px">Pendiente este mes <span class="gs-chev${abierto?'':' c'}" id="tc-grouped-breakdown-chev" style="font-size:9px">▾</span></div>`
+    : `<div class="tc-grouped-stat-label">Pendiente este mes</div>`;
+  const desgloseHtml=hayAsumido?`
+      <div class="tc-grouped-stat-breakdown" id="tc-grouped-breakdown-body" style="display:${abierto?'flex':'none'}">
+        <div class="tc-grouped-stat-sub"><span class="tc-grouped-stat-sub-label">👤 Asume ${personaLabel}</span><span class="tc-grouped-stat-val" style="font-size:12px;color:var(--purple)">${M(fmtTCMixed(asig.asume.pen,asig.asume.usd))}</span></div>
+        <div class="tc-grouped-stat-sub"><span class="tc-grouped-stat-sub-label">✅ Tu parte</span><span class="tc-grouped-stat-val" style="font-size:12px;color:var(--text2)">${M(fmtTCMixed(asig.mio.pen,asig.mio.usd))}</span></div>
+      </div>`:'';
   const html=`<div class="tc-grouped-stats">
-      <div class="tc-grouped-stat"><div class="tc-grouped-stat-label">Pendiente este mes</div><div class="tc-grouped-stat-val" style="color:var(--amber)">${M(fmtTCMixed(sumP.pen,sumP.usd))}</div></div>
+      <div class="tc-grouped-stat">${labelPendiente}<div class="tc-grouped-stat-val" style="color:var(--amber)">${M(fmtTCMixed(sumP.pen,sumP.usd))}</div>${desgloseHtml}</div>
       <div class="tc-grouped-stat"><div class="tc-grouped-stat-label">Ya pagado</div><div class="tc-grouped-stat-val" style="color:var(--green)">${M(fmtTCMixed(sumG.pen,sumG.usd))}</div></div>
     </div>
     ${tcGroupBlockHtml('Pendientes', pendientes, cardCur)}
@@ -32965,6 +33114,14 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.164.0",
+  "fecha": "12/12/26",
+  "cambios": [
+   "🧪 SOLO BETA: desglose colapsable \"Asume [persona] / Tu parte\" dentro de \"Pendiente este mes\" (Tarjetas → Consumos → Agrupado), para compras vinculadas a \"¿Alguien te repone esto?\".",
+   "🧪 SOLO BETA: 3 colores configurables en ⚙ Configurar → Apariencia para pintar (semitransparente) un consumo vinculado a reposición 👤, descuento de pago frecuente ➖, o cargo a deuda de una persona 🤝 — con su propio ícono distintivo junto a la descripción."
+  ]
+ },
  {
   "v": "v1.163.0",
   "fecha": "12/12/26",
