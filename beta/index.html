@@ -4679,9 +4679,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.176.0';
-const APP_VERSION_DATE = '13/12/26 - 00:37'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA — 2 arreglos: (1) se completó el fix de signos que había quedado a medias en la fila del Resumen Anual (Disponible/Ahorro Soles/Ahorro Dólares ya respetan el "-" y se pintan en rojo si son negativos); (2) el Mapa de Gastos no se dibujaba nunca — faltaba una línea (definir el color antes de usarlo) que hacía que la función fallara en cuanto había algún día con gasto. Ya está arreglado.';
+const APP_VERSION = 'v1.177.0';
+const APP_VERSION_DATE = '13/12/26 - 00:43'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA — "Ingresos pendientes" en Proyección de cierre ahora SÍ cuenta los ingresos frecuentes pendientes que van directo a una cuenta de Ahorro (ej. una reposición que te deposita en Ahorro Soles), no solo los que van a Disponible. Los gastos que salen de una cuenta de Ahorro siguen sin afectar la proyección, igual que antes.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -9812,11 +9812,15 @@ function calcularProyeccionCierre(){
       }
     }
     if(monto<=0) return;
-    // Si el pago frecuente entra/sale de una cuenta de AHORRO, no afecta el
-    // "disponible" que se está proyectando — se excluye por completo.
-    if(pf.metodoPago==='cuenta' && esCuentaDeAhorro(pf.destino)) return;
-    const esUSD=pf.currency==='USD';
     const esIngreso=pf.tipo==='ingreso';
+    // Si el pago frecuente SALE de una cuenta de AHORRO (un gasto), no afecta
+    // el "disponible" que se está proyectando — se excluye. Si en cambio
+    // ENTRA a una cuenta de ahorro (un ingreso, ej. una reposición que se
+    // cobra directo a Ahorro Soles), sí cuenta como "ingreso pendiente": a
+    // pedido explícito, la Proyección de cierre refleja TODO ingreso
+    // pendiente, sin importar a qué cuenta vaya a parar.
+    if(!esIngreso && pf.metodoPago==='cuenta' && esCuentaDeAhorro(pf.destino)) return;
+    const esUSD=pf.currency==='USD';
     const pagaConTarjeta=pf.metodoPago==='tarjeta';
     if(esIngreso){
       if(esUSD) ingUsd+=monto; else ingPen+=monto;
@@ -34028,6 +34032,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.177.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "💰 \"Ingresos pendientes\" en Proyección de cierre ahora cuenta también los ingresos frecuentes pendientes que van directo a una cuenta de Ahorro (ej. reposiciones a Ahorro Soles), no solo los que van a Disponible. Los gastos que salen de Ahorro siguen sin contar, como antes."
+  ]
+ },
  {
   "v": "v1.176.0",
   "fecha": "13/12/26",
