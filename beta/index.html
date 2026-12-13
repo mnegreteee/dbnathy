@@ -4679,9 +4679,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.174.0';
-const APP_VERSION_DATE = '13/12/26 - 00:31'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA — arreglos de visualización: varios totales negativos (Proyección de cierre, Total Ahorros, y la fila de Ahorro Soles/Dólares/Disponible del Resumen Anual) se mostraban sin el signo "-" y en su color normal, como si fueran positivos. Ahora respetan el signo y se pintan en rojo cuando corresponde. También: si un error ocurría al cargar la página de Finanzas, podía dejar el Mapa de Gastos (y otras secciones) sin dibujarse sin avisar nada — ahora cada sección se arma por separado, así un fallo en una no bloquea a las demás.';
+const APP_VERSION = 'v1.175.0';
+const APP_VERSION_DATE = '13/12/26 - 00:33'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA — el indicador de "última actualización" (el puntito de arriba a la derecha) ahora avisa cuando un guardado es simulado: antes siempre decía "sincronizado", igual que en producción, aunque en beta ningún cambio se guarda de verdad en tu cuenta real. Ahora dice "🧪 simulado (no se guardó de verdad)".';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -5003,6 +5003,17 @@ function setSyncStatus(status){
     return;
   }
   dot.className='sync-dot';
+  // En beta ninguna escritura llega de verdad a Firestore (ver _betaGuardRef) —
+  // esto lo deja claro en el MISMO indicador que ya mira todo el mundo, en
+  // vez de depender solo de la franja superior. Porteado de financedb.
+  if(typeof IS_BETA!=='undefined' && IS_BETA){
+    if(status==='saving'){dot.classList.add('sync-saving');lbl.textContent='🧪 simulando guardado...';}
+    else if(status==='ok'){dot.classList.add('sync-saving');lbl.textContent='🧪 simulado (no se guardó de verdad)';}
+    else if(status==='error'){dot.classList.add('sync-err');lbl.textContent='error de red';}
+    else if(status==='loading'){dot.classList.add('sync-saving');lbl.textContent='cargando...';}
+    if(retryBtn) retryBtn.style.display='none';
+    return;
+  }
   if(status==='saving'){dot.classList.add('sync-saving');lbl.textContent='guardando...';}
   else if(status==='ok'){dot.classList.add('sync-ok');lbl.textContent='sincronizado';}
   else if(status==='error'){dot.classList.add('sync-err');lbl.textContent='error de red';}
@@ -34004,6 +34015,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.175.0",
+  "fecha": "13/12/26",
+  "cambios": [
+   "🧪 El indicador de \"última actualización\" ahora avisa cuando un guardado es simulado (\"🧪 simulado (no se guardó de verdad)\") en vez de decir \"sincronizado\" como si fuera de verdad. Porteado de la app de Miguel."
+  ]
+ },
  {
   "v": "v1.174.0",
   "fecha": "13/12/26",
