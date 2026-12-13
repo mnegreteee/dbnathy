@@ -661,6 +661,8 @@ select.ct-otras{background-color:var(--bg4);color:var(--text3);}
 .tc-global-table td{padding:8px;border-bottom:1px solid var(--border);font-size:12px;font-family:var(--mono);}
 .tc-global-table td:first-child{font-family:var(--font);font-size:13px;}
 .tc-global-table tr:last-child td{border-bottom:none;}
+.tc-global-table tr.tc-global-foot td{border-top:1px solid var(--text3);border-bottom:0;font-weight:700;color:var(--text);padding-top:10px;}
+#tc-global-rango-sel{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);padding:6px 10px;font-family:var(--font);font-size:12px;min-width:0;}
 
 /* Pago parcial modal */
 .pago-modal{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:24px;width:400px;max-width:95vw;}
@@ -4174,6 +4176,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
               <option value="desc">Descripción</option>
               <option value="cat">Categoría</option>
               <option value="monto">Monto</option>
+              <option value="moneda">Moneda</option>
             </select>
             <button class="btn" id="tc-sort-dir-btn" style="font-size:11px;padding:5px 8px" onclick="onTCSortDirToggle()" title="Cambiar dirección del orden">▼</button>
           </div>
@@ -4577,9 +4580,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.165.0';
-const APP_VERSION_DATE = '12/12/26 - 23:48'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🧪 SOLO BETA: nuevo resumen arriba de "Pagos y Ingresos Frecuentes": 4 recuadros con cuánto te deben (Por cobrar), cuánto debes (Por pagar), cuántos movimientos faltan por registrar este mes (Pendientes) y cuántos ya vencieron sin registrarse (Vencidos). Los montos "Variable" (Sueldo, Gratificación, etc.) se cuentan como pendientes pero no se suman al total, ya que no tienen un número fijo hasta que los registras.';
+const APP_VERSION = 'v1.166.0';
+const APP_VERSION_DATE = '12/12/26 - 23:52'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧪 SOLO BETA — Tarjetas: en Resumen Global ahora puedes filtrar por "Periodo" (este año, últimos 3/6/12 meses, año pasado o todo el historial) y la tabla cierra con una fila "Total del periodo". Además, el selector de orden de Consumos (junto a "Tabla/Tarjetas/Agrupado") ahora incluye "Moneda", para ordenar los consumos PEN primero o USD primero.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -17643,8 +17646,9 @@ function setTCSort(col){
   }
   renderTCDetail();
 }
-function sortTCMovs(movs){
+function sortTCMovs(movs, cardCur){
   if(!tcSortState.col) return movs;
+  cardCur=cardCur||'PEN';
   const {col,dir}=tcSortState;
   return [...movs].sort((a,b)=>{
     let av,bv;
@@ -17652,6 +17656,9 @@ function sortTCMovs(movs){
     else if(col==='cat'){ av=(a.cat||'').toLowerCase(); bv=(b.cat||'').toLowerCase(); }
     else if(col==='fecha'){ av=a.fecha+'T'+(a.hora||'00:00'); bv=b.fecha+'T'+(b.hora||'00:00'); }
     else if(col==='monto'){ av=a.monto; bv=b.monto; }
+    // Un consumo sin "currency" propia es de la moneda de la tarjeta (mismo
+    // criterio que ya usa tcMovAmountFmt() para mostrar el símbolo S//$).
+    else if(col==='moneda'){ av=a.currency||cardCur; bv=b.currency||cardCur; }
     if(av<bv) return dir==='asc'?-1:1;
     if(av>bv) return dir==='asc'?1:-1;
     return 0;
@@ -17892,7 +17899,7 @@ function onTCSortColChange(col){
   if(tcSortState.col!==col){
     tcSortState.col=col;
     // Mismo criterio que al tocar un encabezado: Fecha y Monto arrancan
-    // descendente; Descripción y Categoría arrancan ascendente.
+    // descendente; Descripción, Categoría y Moneda arrancan ascendente.
     tcSortState.dir=(col==='fecha'||col==='monto')?'desc':'asc';
     renderTCDetail();
   }
@@ -17910,9 +17917,9 @@ function updateTCSortControls(){
 
 function renderTCDetail(){
   if(!currentTCId||!currentTCMonth) return;
-  const movs=sortTCMovs(getTCMovs(currentTCId,currentTCMonth));
   const t=getTarjeta(currentTCId);
   const cardCur=(t&&t.currency)||'PEN';
+  const movs=sortTCMovs(getTCMovs(currentTCId,currentTCMonth),cardCur);
 
   // Mantiene el input y el botón "✕" sincronizados con tcSearchQuery sin
   // importar desde dónde se haya cambiado (escribiendo, o reseteado al
@@ -19860,13 +19867,39 @@ function tcGlobalToggle(id){
   else if(tcGlobalSel.has(id)) tcGlobalSel.delete(id); else tcGlobalSel.add(id);
   renderTCGlobal();
 }
+// Filtro de periodo del Resumen Global — mismo patrón que «Por categoría y
+// mes» de Gastos (GS_MX_OPC), para que la tabla no crezca sin límite con el
+// paso de los años. Por defecto "todo" (el comportamiento de siempre) hasta
+// que se elija acotarlo; la elección se recuerda entre sesiones.
+const TC_GLOBAL_RANGO_OPC=[['anio','Este año'],['12','Últimos 12 meses'],['6','Últimos 6 meses'],['3','Últimos 3 meses'],['pasado','Año pasado'],['todo','Todo el historial']];
+let tcGlobalRango='todo';
+try{ const v=localStorage.getItem('tc_global_rango_v1'); if(v) tcGlobalRango=v; }catch(e){ console.warn('Cálculo omitido por error:', e&&e.message); }
+function tcGlobalRangoSet(v){ tcGlobalRango=v; try{ localStorage.setItem('tc_global_rango_v1',v); }catch(e){} renderTCGlobal(); }
+// Decide si una clave de mes "yyyy-mm" entra en el periodo elegido. Los meses
+// futuros (cuotas ya programadas) solo quedan afuera con "Últimos N meses"
+// (que es estrictamente hacia atrás); con "Este año" / "Todo el historial"
+// se siguen viendo con normalidad.
+function tcGlobalMesEnRango(mk){
+  if(tcGlobalRango==='todo') return true;
+  const hoy=new Date(), y=hoy.getFullYear(), m=hoy.getMonth();
+  const [my,mo]=mk.split('-').map(Number); // mo viene 1-indexado en la key
+  if(tcGlobalRango==='anio') return my===y;
+  if(tcGlobalRango==='pasado') return my===y-1;
+  if(tcGlobalRango==='12'||tcGlobalRango==='6'||tcGlobalRango==='3'){
+    const n=+tcGlobalRango;
+    const dif=(y-my)*12+(m-(mo-1));
+    return dif>=0 && dif<n;
+  }
+  return true;
+}
 function tcGlobalRenderFiltro(todas){
   const box=document.getElementById('tc-global-filtro');
   if(!box) return;
   tcGlobalSel=new Set([...tcGlobalSel].filter(id=>todas.some(t=>t.id===id)));
-  if(todas.length<2){ box.innerHTML=''; return; }
   const chip=(act,color,label,id)=>`<button type="button" onclick="tcGlobalToggle('${id}')" style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:11px;cursor:pointer;font-family:inherit;border:1px solid ${act?(color||'var(--accent)'):'var(--border)'};background:${act?'rgba(128,128,160,.18)':'transparent'};color:${act?'var(--text)':'var(--text3)'}">${color?`<span style="width:8px;height:8px;border-radius:2px;background:${color};display:inline-block"></span>`:''}${label}</button>`;
-  box.innerHTML='<span style="font-size:11px;color:var(--text3)">Filtrar:</span>'+chip(tcGlobalSel.size===0,'','Todas','__all__')+todas.map(t=>chip(tcGlobalSel.has(t.id),t.color||'#5b8def',escapeHtml(tcxTarjetaLabel(t)),t.id)).join('');
+  const chipsHtml=todas.length<2?'':('<span style="font-size:11px;color:var(--text3)">Filtrar:</span>'+chip(tcGlobalSel.size===0,'','Todas','__all__')+todas.map(t=>chip(tcGlobalSel.has(t.id),t.color||'#5b8def',escapeHtml(tcxTarjetaLabel(t)),t.id)).join(''));
+  const rangoOpts=TC_GLOBAL_RANGO_OPC.map(([v,l])=>`<option value="${v}"${tcGlobalRango===v?' selected':''}>${l}</option>`).join('');
+  box.innerHTML=chipsHtml+`<span style="flex:1"></span><span style="font-size:11px;color:var(--text3)">Periodo:</span><select id="tc-global-rango-sel" onchange="tcGlobalRangoSet(this.value)" aria-label="Periodo">${rangoOpts}</select>`;
 }
 function renderTCGlobal(){
   const tbody=document.getElementById('tc-global-tbody');
@@ -19883,18 +19916,33 @@ function renderTCGlobal(){
   }
 
   // Collect all months with data
-  const allMonths=new Set();
-  tarjetas.forEach(t=>{Object.keys(t.movs||{}).forEach(k=>allMonths.add(k));});
-  const sortedMonths=[...allMonths].sort();
+  const allMonthsSet=new Set();
+  tarjetas.forEach(t=>{Object.keys(t.movs||{}).forEach(k=>allMonthsSet.add(k));});
+  const allMonths=[...allMonthsSet].sort();
+
+  if(!allMonths.length){
+    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin consumos registrados.</td></tr>';
+    renderTCEvolutionChart([],tarjetas);
+    return;
+  }
+
+  // Acota a los meses del periodo elegido (filtro arriba de la tabla) — sin
+  // esto, la tabla crece sin límite mes tras mes, año tras año.
+  const sortedMonths=allMonths.filter(tcGlobalMesEnRango);
 
   if(!sortedMonths.length){
-    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin consumos registrados.</td></tr>';
+    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:16px;font-size:12px">Sin movimientos en el periodo elegido.</td></tr>';
     renderTCEvolutionChart([],tarjetas);
     return;
   }
 
   // Guardamos la deuda total por mes de cada tarjeta para reusar en el gráfico
   const chartData = []; // [{mk, mesLabel, porTarjeta:{bancoKey:deuda}, total}]
+  const rate=(state.tc&&state.tc.venta)||3.45;
+  // Totales del periodo filtrado — para la fila de cierre de la tabla, que
+  // responde "cuánto gasté en este periodo" sin sumar mes por mes a mano.
+  let totDeudaPen=0,totDeudaUsd=0,totPagadoPen=0,totPagadoUsd=0;
+  const totPorTarjeta={}; // dCard acumulado de todo el periodo, para el % agregado de la fila de totales
 
   tbody.innerHTML=sortedMonths.map(mk=>{
     const[y,mo]=mk.split('-');
@@ -19902,7 +19950,6 @@ function renderTCGlobal(){
     let deudaPen=0,deudaUsd=0,pagadoPen=0,pagadoUsd=0;
     const pcts=[];
     const porTarjeta={};
-    const rate=(state.tc&&state.tc.venta)||3.45;
     tarjetas.forEach(t=>{
       const movs=(t.movs&&t.movs[mk])||[];
       let dCard=0; // deuda de ESTA tarjeta convertida a soles, solo para el % de la barra
@@ -19913,6 +19960,7 @@ function renderTCGlobal(){
       });
       pcts.push({banco:t.banco,deuda:dCard,color:t.color||'#5b8def'});
       porTarjeta[t.id]=dCard;
+      totPorTarjeta[t.id]=(totPorTarjeta[t.id]||0)+dCard;
     });
     const totalDeudaEnSoles=deudaPen+(deudaUsd*rate); // solo para las barras de %, no se muestra directo
     const pendientePen=deudaPen-pagadoPen, pendienteUsd=deudaUsd-pagadoUsd;
@@ -19922,14 +19970,32 @@ function renderTCGlobal(){
         <span style="width:8px;height:8px;border-radius:2px;background:${p.color};display:inline-block"></span>${escapeHtml(p.banco)} ${pct}%</span>`;
     }).join('');
     chartData.push({mk,mesLabel,porTarjeta,total:totalDeudaEnSoles});
+    totDeudaPen+=deudaPen; totDeudaUsd+=deudaUsd; totPagadoPen+=pagadoPen; totPagadoUsd+=pagadoUsd;
     return `<tr>
       <td>${mesLabel}</td>
-      <td style="color:var(--red)">${M(fmtTCMixed(deudaPen,deudaUsd))}</td>
-      <td style="color:var(--green)">${M(fmtTCMixed(pagadoPen,pagadoUsd))}</td>
-      <td style="color:${(pendientePen>0||pendienteUsd>0)?'var(--amber)':'var(--text3)'}">${M(fmtTCMixed(pendientePen,pendienteUsd))}</td>
-      <td>${pctBars||'—'}</td>
+      <td data-l="Deuda total" style="color:var(--red)">${M(fmtTCMixed(deudaPen,deudaUsd))}</td>
+      <td data-l="Pagado" style="color:var(--green)">${M(fmtTCMixed(pagadoPen,pagadoUsd))}</td>
+      <td data-l="Pendiente" style="color:${(pendientePen>0||pendienteUsd>0)?'var(--amber)':'var(--text3)'}">${M(fmtTCMixed(pendientePen,pendienteUsd))}</td>
+      <td class="tcg-pct">${pctBars||'—'}</td>
     </tr>`;
   }).join('');
+
+  // Fila de totales del periodo elegido — en ambas monedas, sin convertir
+  // (mismo criterio que cada fila mensual).
+  const totPendientePen=totDeudaPen-totPagadoPen, totPendienteUsd=totDeudaUsd-totPagadoUsd;
+  const totalDeudaPeriodoEnSoles=totDeudaPen+(totDeudaUsd*rate);
+  const pctBarsTot=tarjetas.filter(t=>(totPorTarjeta[t.id]||0)>0.004).map(t=>{
+    const pct=totalDeudaPeriodoEnSoles>0?(((totPorTarjeta[t.id]||0)/totalDeudaPeriodoEnSoles)*100).toFixed(0):0;
+    return `<span style="display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-size:10px">
+      <span style="width:8px;height:8px;border-radius:2px;background:${t.color||'#5b8def'};display:inline-block"></span>${escapeHtml(t.banco)} ${pct}%</span>`;
+  }).join('');
+  tbody.innerHTML+=`<tr class="tc-global-foot">
+    <td>Total del periodo</td>
+    <td data-l="Deuda total" style="color:var(--red)">${M(fmtTCMixed(totDeudaPen,totDeudaUsd))}</td>
+    <td data-l="Pagado" style="color:var(--green)">${M(fmtTCMixed(totPagadoPen,totPagadoUsd))}</td>
+    <td data-l="Pendiente" style="color:${(totPendientePen>0||totPendienteUsd>0)?'var(--amber)':'var(--text3)'}">${M(fmtTCMixed(totPendientePen,totPendienteUsd))}</td>
+    <td class="tcg-pct">${pctBarsTot||'—'}</td>
+  </tr>`;
 
   renderTCEvolutionChart(chartData, tarjetas);
 }
@@ -33243,6 +33309,14 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.166.0",
+  "fecha": "12/12/26",
+  "cambios": [
+   "🧪 SOLO BETA: Tarjetas → Resumen Global ahora tiene filtro de \"Periodo\" (este año, últimos 3/6/12 meses, año pasado, todo el historial) y una fila \"Total del periodo\" al final de la tabla.",
+   "🧪 SOLO BETA: el selector de orden de Consumos ahora incluye \"Moneda\", para ordenar los consumos PEN primero o USD primero."
+  ]
+ },
  {
   "v": "v1.165.0",
   "fecha": "12/12/26",
