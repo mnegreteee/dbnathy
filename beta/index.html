@@ -4907,8 +4907,8 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.21';
-const APP_VERSION_DATE = '15/12/26 - 21:26'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION = 'v1.183.22';
+const APP_VERSION_DATE = '15/12/26 - 21:28'; // hora de Lima, Peru (UTC-5)
 const APP_VERSION_NOTE = '✅ El filtro "Ver" del Resumen Global de Tarjetas ahora dice "Total / Mi deuda / A reponer" (antes "Total / Solo yo / Reponen").';
 
 // ══════════════════════════════════════════════════════
@@ -21950,7 +21950,7 @@ function renderEditorWidgetsList(){
            que en celular bajen de línea en vez de encimarse con el texto de
            al lado (mismo bug/fix que en financedb; acá no hay botón de
            "ancho" porque esta app no lo tiene). Carrusel pasa a ser solo
-           ícono — el tooltip explica igual. */
+           ícono — el tooltip explica igual. -->
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto">
         <div style="display:flex;flex-direction:column;align-items:center;gap:1px">
           <input type="number" min="1" step="1" value="${fila}" oninput="ewSetRow('${w.id}',this.value)" style="width:44px;text-align:center;padding:2px 4px;border-radius:4px;background:var(--bg3);border:1px solid var(--border);color:var(--text2)" title="Numero de fila: los widgets con el mismo numero comparten fila en partes iguales">
@@ -34709,6 +34709,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.22",
+  "fecha": "15/12/26",
+  "cambios": [
+   "🐛🚨 Arreglo urgente: el editor de widgets de Mi Resumen (✏️ Edita) se había quedado roto desde el cambio anterior — por un comentario HTML mal cerrado, solo se veía el primer widget de la lista (sin sus controles de fila/carrusel) y el resto de los widgets desaparecía por completo de la lista al abrir el editor. Ya se ve la lista completa de nuevo, con todos sus controles."
+  ]
+ },
  {
   "v": "v1.183.21",
   "fecha": "15/12/26",
