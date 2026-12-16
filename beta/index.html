@@ -4740,7 +4740,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
       <div class="field"><label>Fecha</label><input id="fuel-gasto-fecha" type="date"></div>
     </div>
     <div class="field"><label>Descripción</label><input id="fuel-gasto-desc" type="text"></div>
-    <div class="field"><label>¿Cómo lo pagaste?</label>
+    <div class="field"><label>¿Cómo lo pagaste? <span id="fuel-gasto-medio-hint" style="font-weight:400;color:var(--text3)"></span></label>
       <select id="fuel-gasto-medio" onchange="onFuelGastoMedioChange()">
         <option value="cuenta">🏦 Con una cuenta (débito/efectivo)</option>
         <option value="tarjeta">💳 Con tarjeta de crédito</option>
@@ -4945,8 +4945,8 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.26';
-const APP_VERSION_DATE = '15/12/26 - 22:53'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION = 'v1.183.27';
+const APP_VERSION_DATE = '16/12/26 - 08:38'; // hora de Lima, Peru (UTC-5)
 const APP_VERSION_NOTE = '✅ El filtro "Ver" del Resumen Global de Tarjetas ahora dice "Total / Mi deuda / A reponer" (antes "Total / Solo yo / Reponen").';
 
 // ══════════════════════════════════════════════════════
@@ -27066,7 +27066,6 @@ function openFuelGastoModal(type, rowId){
   document.getElementById('fuel-gasto-monto').value=total.toFixed(2);
   document.getElementById('fuel-gasto-fecha').value=fecha;
   document.getElementById('fuel-gasto-desc').value=`${label} - ${fechaLabel}`;
-  document.getElementById('fuel-gasto-medio').value='cuenta';
 
   // Cuentas disponibles (solo soles — el combustible se paga en soles)
   const cuentas=cuentasDeMoneda('PEN');
@@ -27080,6 +27079,34 @@ function openFuelGastoModal(type, rowId){
   catSel.innerHTML=cats.map(c=>`<option value="${c}">${escapeHtml(c)}</option>`).join('');
   const carroCat=cats.find(c=>c.toLowerCase().includes('carro'));
   if(carroCat) catSel.value=carroCat;
+
+  // Medio de pago: por defecto, el mismo que se usó la ÚLTIMA vez que se
+  // registró una recarga — de GLP o Gasolina, lo que haya sido más reciente
+  // (state.fuelUltimoMedio se actualiza en saveFuelGasto, sin importar el
+  // tipo de combustible) — así no hay que volver a elegir cuenta/tarjeta
+  // cada vez, solo confirmar. Si esa tarjeta/cuenta ya no existe (se borró
+  // después), se cae de vuelta al default de siempre: "cuenta", 1ra opción.
+  const medioSel=document.getElementById('fuel-gasto-medio');
+  const hint=document.getElementById('fuel-gasto-medio-hint');
+  const ultimo=state.fuelUltimoMedio;
+  let aplicado=false;
+  if(ultimo&&ultimo.tipo==='tarjeta'){
+    const t=tarjetas.find(x=>x.id===ultimo.tarjetaId);
+    if(t){
+      medioSel.value='tarjeta';
+      document.getElementById('fuel-gasto-tarjeta').value=t.id;
+      hint.textContent=`· última vez: 💳 ${t.banco}${t.cat?' '+t.cat:''}`;
+      aplicado=true;
+    }
+  } else if(ultimo&&ultimo.tipo==='cuenta'){
+    if(cuentas.includes(ultimo.cuenta)){
+      medioSel.value='cuenta';
+      document.getElementById('fuel-gasto-cuenta').value=ultimo.cuenta;
+      hint.textContent=`· última vez: 🏦 ${accLabel(ultimo.cuenta)}`;
+      aplicado=true;
+    }
+  }
+  if(!aplicado){ medioSel.value='cuenta'; hint.textContent=''; }
 
   onFuelGastoMedioChange();
   document.getElementById('fuel-gasto-overlay').classList.add('open');
@@ -27134,6 +27161,9 @@ function saveFuelGasto(){
     t.movs[mk].push({id:consumoId, desc, fecha, monto, pagado:false, cat, currency:'PEN', hora:horaLimaActual()});
     fila.gastoRegistrado={tipo:'tarjeta', id:consumoId, tarjetaId};
     logActividad('combustible_gasto', `${desc} — ${symFuel} ${numFmtSigned(monto,2)}`, {tarjetaId, monthKey:mk, consumoId, fuelTipo:type, fuelRowId:rowId});
+    // Recuerda el medio de pago para pre-seleccionarlo la próxima vez que se
+    // registre una recarga (de cualquiera de los 2 combustibles).
+    state.fuelUltimoMedio={tipo:'tarjeta', tarjetaId};
   } else {
     const cuenta=document.getElementById('fuel-gasto-cuenta').value;
     const movId='mov-fuel-'+Date.now();
@@ -27141,6 +27171,7 @@ function saveFuelGasto(){
     state.cuentas[cuenta]=(state.cuentas[cuenta]||0)-monto;
     fila.gastoRegistrado={tipo:'cuenta', id:movId, cuenta};
     logActividad('combustible_gasto', `${desc} — ${symFuel} ${numFmtSigned(monto,2)}`, {movId, fuelTipo:type, fuelRowId:rowId});
+    state.fuelUltimoMedio={tipo:'cuenta', cuenta};
   }
   saveState();
   closeFuelGastoModal();
@@ -34761,6 +34792,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.27",
+  "fecha": "16/12/26",
+  "cambios": [
+   "🧪 SOLO BETA: ⛽ Combustible → al registrar el gasto de una recarga (GLP o Gasolina), ahora se pre-selecciona el mismo medio de pago (cuenta o tarjeta) que usaste la última vez — ya no hay que volver a elegirlo cada vez, solo confirmar."
+  ]
+ },
  {
   "v": "v1.183.26",
   "fecha": "15/12/26",
