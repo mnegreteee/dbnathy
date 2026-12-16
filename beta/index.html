@@ -1371,10 +1371,19 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
      se ve espacio vacío debajo de una tarjeta corta aunque ella misma ya no
      se estire. La transición de "height" de aquí es para que
      gsWireKpisCarousel_() (en el JS) pueda ajustar ese alto de la franja a
-     la tarjeta que está activa en cada momento, con una animación suave. */
-  .gs-kpis{display:flex;align-items:flex-start;overflow-x:auto;grid-template-columns:unset;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 12px 6px;margin:0 -12px 4px;transition:height .25s ease}
+     la tarjeta que está activa en cada momento, con una animación suave.
+     touch-action:pan-x + overscroll-behavior-x:contain: que el dedo SOLO
+     pueda arrastrar el carrusel hacia los lados, nunca hacia arriba/abajo
+     (sin esto, un swipe diagonal podía mover la página entera a la vez que
+     el carrusel). overflow-y:hidden: que no quede ningún margen para
+     "subir/bajar" la franja ni un sliver de la tarjeta de al lado asomando
+     arriba/abajo. scroll-snap-stop:always en cada tarjeta: obliga a que
+     CADA swipe se detenga siempre en la tarjeta siguiente (una por vez,
+     centrada) — sin esto, un swipe rápido podía dejarlo "a medias" entre
+     dos tarjetas o saltarse una. */
+  .gs-kpis{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;grid-template-columns:unset;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 12px 6px;margin:0 -12px 4px;transition:height .25s ease;touch-action:pan-x;overscroll-behavior-x:contain}
   .gs-kpis::-webkit-scrollbar{display:none}
-  .gs-kpi{flex:0 0 86%;scroll-snap-align:center}
+  .gs-kpi{flex:0 0 86%;scroll-snap-align:center;scroll-snap-stop:always}
   .gs-kpis-dots{display:flex}
   .gs-kpi-cmp{display:block}
 }
@@ -4740,8 +4749,8 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.13';
-const APP_VERSION_DATE = '15/12/26 - 20:00'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION = 'v1.183.14';
+const APP_VERSION_DATE = '15/12/26 - 20:09'; // hora de Lima, Peru (UTC-5)
 const APP_VERSION_NOTE = '✅ El filtro "Ver" del Resumen Global de Tarjetas ahora dice "Total / Mi deuda / A reponer" (antes "Total / Solo yo / Reponen").';
 
 // ══════════════════════════════════════════════════════
@@ -34359,6 +34368,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.14",
+  "fecha": "15/12/26",
+  "cambios": [
+   "🧪 SOLO BETA: 💸 Gastos → el carrusel móvil ahora solo se desliza de lado a lado y siempre queda centrado en una tarjeta completa (antes un swipe rápido o diagonal podía dejarlo a medias entre dos tarjetas, o mover la página hacia arriba/abajo a la vez)."
+  ]
+ },
  {
   "v": "v1.183.13",
   "fecha": "15/12/26",
