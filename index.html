@@ -625,6 +625,8 @@ select.ct-otras{background-color:var(--bg4);color:var(--text3);}
 .dash-patrimonio-modo-toggle{display:inline-flex;background:var(--bg3);border:1px solid var(--border);border-radius:999px;padding:2px;gap:2px;}
 .dash-patrimonio-modo-btn{border:none;cursor:pointer;font-size:10px;font-weight:600;padding:4px 10px;border-radius:999px;background:transparent;color:var(--text3);}
 .dash-patrimonio-modo-btn.active{background:var(--accent);color:#fff;}
+.dash-patrimonio-repo-btn{border:1px solid var(--border);cursor:pointer;font-size:10px;font-weight:600;padding:4px 10px;border-radius:999px;background:transparent;color:var(--text3);font-family:inherit;}
+.dash-patrimonio-repo-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);}
 
 /* Summary box */
 .tc-summary-box{background:var(--bg3);border-radius:10px;padding:14px 16px;margin-bottom:16px;display:flex;gap:20px;flex-wrap:wrap;align-items:center;}
@@ -2294,6 +2296,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
             <button type="button" class="dash-patrimonio-modo-btn" data-modo="total" onclick="setPatrimonioModoDeuda('total')">Deuda total</button>
             <button type="button" class="dash-patrimonio-modo-btn" data-modo="mes" onclick="setPatrimonioModoDeuda('mes')">Este + próx. mes</button>
           </div>
+          <button type="button" class="dash-patrimonio-repo-btn" id="dash-patrimonio-repo-btn" title="No restar las cuotas 👤 que otra persona te repone — no es deuda real tuya" onclick="toggleExcluirRepoEnPatrimonio()">👤 Sin reposición</button>
         </div>
         <div class="dash-patrimonio-val money" id="dash-patrimonio" style="color:var(--green)">S/ 0.00</div>
         <div class="dash-patrimonio-sub">
@@ -4954,9 +4957,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.16';
-const APP_VERSION_DATE = '17/12/26 - 08:30'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '✅ El filtro "Ver" del Resumen Global de Tarjetas ahora dice "Total / Mi deuda / A reponer" (antes "Total / Solo yo / Reponen").';
+const APP_VERSION = 'v1.183.17';
+const APP_VERSION_DATE = '18/12/26 - 09:00'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '👤 Nuevo botón "Sin reposición" en Patrimonio Neto (como en la app de Miguel) — y los widgets "Deuda tarjetas"/"A pagar" ya no muestran una línea aparte: su número principal se adapta directo a ese mismo toggle.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -21631,7 +21634,6 @@ const DASHBOARD_WIDGET_DEFS = {
       <div class="dash-kpi-val money" id="kpi-deuda-tc">—</div>
       <div class="dash-kpi-sub" id="kpi-deuda-tc-sub">pendiente de pago</div>
       <div class="dash-kpi-sub" id="kpi-deuda-tc-atrasado" style="display:none;color:var(--red);font-weight:600"></div>
-      <div class="dash-kpi-sub" id="kpi-deuda-tc-sinrepo" style="display:none"></div>
     </div>`},
   'kpi-pagar-mes': {label:'📅 A pagar este + próx. mes', size:'small', shell:()=>`
     <div class="dash-kpi kpi-amber" style="cursor:pointer" onclick="showPage('tarjetas')" title="Ver Tarjetas">
@@ -21639,7 +21641,6 @@ const DASHBOARD_WIDGET_DEFS = {
       <div class="dash-kpi-label" id="kpi-pagar-mes-label">A pagar</div>
       <div class="dash-kpi-val money" id="kpi-pagar-mes">—</div>
       <div class="dash-kpi-sub" id="kpi-pagar-mes-sub">período actual tarjetas</div>
-      <div class="dash-kpi-sub" id="kpi-pagar-mes-sinrepo" style="display:none"></div>
     </div>`},
   'kpi-inversiones': {label:'📈 Inversiones', size:'small', shell:()=>`
     <div class="dash-kpi kpi-teal" style="cursor:pointer" onclick="showPage('inversiones')" title="Ver Inversiones">
@@ -22120,10 +22121,11 @@ function renderDashboard(){
   const rate = state.tc?.venta || 3.45;
   let deudaTCTotal = 0, pagarEsteMes = 0, deudaAtrasada = 0;
   let deudaTCPen = 0, deudaTCUsd = 0, pagarPen = 0, pagarUsd = 0;
-  let deudaDosMeses = 0, deudaDosMesesPen = 0, deudaDosMesesUsd = 0, pendienteMesActual = 0;
+  let deudaDosMeses = 0, deudaDosMesesPen = 0, deudaDosMesesUsd = 0, pendienteMesActual = 0, pendienteMesActualSinRepo = 0;
   // Variantes "sin reposición": igual que los totales de arriba pero sin las
-  // cuotas que alguien más te repone (tcGlobalMovEsRepo) — solo para mostrar
-  // la línea chica "👤 Sin reposición" en los widgets del Dashboard.
+  // cuotas que alguien más te repone (tcGlobalMovEsRepo) — alimentan el
+  // toggle "👤 Sin reposición" del Patrimonio Neto y los widgets "Deuda
+  // tarjetas" / "A pagar" del Dashboard (mismo criterio en los 3 lugares).
   let deudaTCTotalSinRepo = 0, deudaTCPenSinRepo = 0, deudaTCUsdSinRepo = 0;
   let deudaDosMesesSinRepo = 0, deudaDosMesesPenSinRepo = 0, deudaDosMesesUsdSinRepo = 0;
   const siguienteMes = getSiguienteMesCalendario();
@@ -22170,6 +22172,7 @@ function renderDashboard(){
         if(!tcGlobalMovEsRepo(m)){
           deudaDosMesesSinRepo += toS(m);
           if((m.currency||t.currency)==='USD') deudaDosMesesUsdSinRepo += m.monto; else deudaDosMesesPenSinRepo += m.monto;
+          if(mkPeriodo===mkMesActual) pendienteMesActualSinRepo += toS(m);
         }
         // Para decidir el título del widget: si no hay nada pendiente de ESTE
         // mes, se muestra "A pagar próximo mes (Ene)" como antes, en vez de
@@ -22215,9 +22218,19 @@ function renderDashboard(){
   // deudaDosMeses arriba. Por defecto "total", así a nadie le cambia el
   // número sin elegirlo.
   const modoDeudaPat = state.patrimonioModoDeuda==='mes' ? 'mes' : 'total';
-  const deudaParaPatrimonio    = modoDeudaPat==='mes' ? deudaDosMeses    : deudaTCTotal;
-  const deudaParaPatrimonioPen = modoDeudaPat==='mes' ? deudaDosMesesPen : deudaTCPen;
-  const deudaParaPatrimonioUsd = modoDeudaPat==='mes' ? deudaDosMesesUsd : deudaTCUsd;
+  // Toggle "Sin reposición": no restar las cuotas 👤 que otra persona te
+  // repone (no es deuda real tuya). Apagado por defecto — el comportamiento
+  // de siempre — para que a nadie le cambie el número sin decidirlo.
+  const excluirRepoPat = !!state.excluirRepoEnPatrimonio;
+  const deudaParaPatrimonio    = excluirRepoPat
+    ? (modoDeudaPat==='mes' ? deudaDosMesesSinRepo    : deudaTCTotalSinRepo)
+    : (modoDeudaPat==='mes' ? deudaDosMeses           : deudaTCTotal);
+  const deudaParaPatrimonioPen = excluirRepoPat
+    ? (modoDeudaPat==='mes' ? deudaDosMesesPenSinRepo : deudaTCPenSinRepo)
+    : (modoDeudaPat==='mes' ? deudaDosMesesPen        : deudaTCPen);
+  const deudaParaPatrimonioUsd = excluirRepoPat
+    ? (modoDeudaPat==='mes' ? deudaDosMesesUsdSinRepo : deudaTCUsdSinRepo)
+    : (modoDeudaPat==='mes' ? deudaDosMesesUsd        : deudaTCUsd);
   const patrimonioCur  = dispCur  + ahorroTotalCur  + invAporte - deudaParaPatrimonio + afpAporte;
   // For prev: use same TC debt (we don't have historic TC data) so variation reflects disponible+ahorro changes only
   const patrimonioPrev = dispPrev + ahorroTotalPrev + invAporte - deudaParaPatrimonio + afpAporte;
@@ -22244,10 +22257,12 @@ function renderDashboard(){
     pEl.style.color = patrimonioCur >= 0 ? 'var(--green)' : 'var(--red)';
   }
   const pFormulaEl = document.getElementById('dash-patrimonio-formula');
-  if(pFormulaEl) pFormulaEl.textContent = 'Disponible + Ahorros' + (invEnPatrimonio?' + Inversiones':'') + (modoDeudaPat==='mes'?' − Deuda tarjetas (este + próx. mes)':' − Deuda tarjetas') + (afpEnPatrimonio?' + AFP':'');
+  if(pFormulaEl) pFormulaEl.textContent = 'Disponible + Ahorros' + (invEnPatrimonio?' + Inversiones':'') + (modoDeudaPat==='mes'?' − Deuda tarjetas (este + próx. mes)':' − Deuda tarjetas') + (excluirRepoPat?' (sin 👤 reposición)':'') + (afpEnPatrimonio?' + AFP':'');
   document.querySelectorAll('.dash-patrimonio-modo-btn').forEach(btn=>{
     btn.classList.toggle('active', btn.dataset.modo===modoDeudaPat);
   });
+  const pRepoBtn = document.getElementById('dash-patrimonio-repo-btn');
+  if(pRepoBtn) pRepoBtn.classList.toggle('active', excluirRepoPat);
   const pPenEl = document.getElementById('dash-patrimonio-pen');
   if(pPenEl){ pPenEl.textContent = M((patrimonioPEN<0?'-':'')+fmtS(patrimonioPEN)); pPenEl.style.color = patrimonioPEN>=0?'var(--text)':'var(--red)'; }
   const pUsdEl = document.getElementById('dash-patrimonio-usd');
@@ -22313,38 +22328,30 @@ function renderDashboard(){
   }
   renderSparkline('kpi-disponible-spark', serieDisp, dispCur>=0?'var(--accent)':'var(--red)');
   renderSparkline('kpi-ahorro-spark', serieAhorro, 'var(--purple)');
-  setKpi('kpi-deuda-tc', deudaTCTotal>0?fmtTCMixed(deudaTCPen,deudaTCUsd):'S/ 0.00', deudaTCTotal>0?tarjetas.length+' tarjeta(s)':'sin deuda pendiente', deudaTCTotal>0?'var(--red)':'var(--green)');
+  // Pedido 18/12/2026: antes estas dos tarjetas mostraban SIEMPRE el total
+  // completo arriba y, aparte, una línea chica "👤 Sin reposición: ..." con
+  // el monto filtrado. Ahora en vez de duplicar el número en dos líneas, el
+  // propio número principal se adapta al toggle "👤 Sin reposición" del
+  // Patrimonio Neto (state.excluirRepoEnPatrimonio / excluirRepoPat, ya
+  // calculado arriba) — mismo criterio en los 3 lugares de la app.
+  const deudaTCTotalMostrar = excluirRepoPat ? deudaTCTotalSinRepo : deudaTCTotal;
+  const deudaTCPenMostrar   = excluirRepoPat ? deudaTCPenSinRepo   : deudaTCPen;
+  const deudaTCUsdMostrar   = excluirRepoPat ? deudaTCUsdSinRepo   : deudaTCUsd;
+  setKpi('kpi-deuda-tc', deudaTCTotalMostrar>0?fmtTCMixed(deudaTCPenMostrar,deudaTCUsdMostrar):'S/ 0.00', (deudaTCTotalMostrar>0?tarjetas.length+' tarjeta(s)':'sin deuda pendiente')+(excluirRepoPat?' · 👤 sin reposición':''), deudaTCTotalMostrar>0?'var(--red)':'var(--green)');
   const atrasadoEl=document.getElementById('kpi-deuda-tc-atrasado');
   if(atrasadoEl){
     if(deudaAtrasada>0.004){ atrasadoEl.style.display='block'; atrasadoEl.textContent='⚠️ '+fmtS(deudaAtrasada)+' atrasado'; }
     else { atrasadoEl.style.display='none'; }
   }
-  // Línea chica adicional: el mismo total pero sin las cuotas que alguien más
-  // te repone — solo se muestra si hay alguna reposición de por medio, para
-  // no duplicar el número cuando no cambia nada.
-  const sinRepoDeudaEl=document.getElementById('kpi-deuda-tc-sinrepo');
-  if(sinRepoDeudaEl){
-    if(deudaTCTotal>0.004 && (deudaTCTotal-deudaTCTotalSinRepo)>0.004){
-      sinRepoDeudaEl.style.display='block';
-      sinRepoDeudaEl.textContent='👤 Sin reposición: '+fmtTCMixed(deudaTCPenSinRepo,deudaTCUsdSinRepo);
-    } else {
-      sinRepoDeudaEl.style.display='none';
-    }
-  }
+  const pendienteMesActualMostrar = excluirRepoPat ? pendienteMesActualSinRepo : pendienteMesActual;
+  const pagarEsteMesMostrar = excluirRepoPat ? deudaDosMesesSinRepo    : deudaDosMeses;
+  const pagarPenMostrar     = excluirRepoPat ? deudaDosMesesPenSinRepo : deudaDosMesesPen;
+  const pagarUsdMostrar     = excluirRepoPat ? deudaDosMesesUsdSinRepo : deudaDosMesesUsd;
   const labelEl=document.getElementById('kpi-pagar-mes-label');
-  if(labelEl) labelEl.textContent = pendienteMesActual>0.004
+  if(labelEl) labelEl.textContent = pendienteMesActualMostrar>0.004
     ? 'A pagar ('+MONTHS_SHORT[hoyDash.getMonth()]+'-'+MONTHS_SHORT[siguienteMes.pagoMes]+')'
     : 'A pagar próximo mes ('+MONTHS_SHORT[siguienteMes.pagoMes]+')';
-  setKpi('kpi-pagar-mes', pagarEsteMes>0?fmtTCMixed(pagarPen,pagarUsd):'S/ 0.00', pagarEsteMes>0?'pendiente de pago':'al día 🎉', pagarEsteMes>0?'var(--amber)':'var(--green)');
-  const sinRepoPagarEl=document.getElementById('kpi-pagar-mes-sinrepo');
-  if(sinRepoPagarEl){
-    if(pagarEsteMes>0.004 && (pagarEsteMes-deudaDosMesesSinRepo)>0.004){
-      sinRepoPagarEl.style.display='block';
-      sinRepoPagarEl.textContent='👤 Sin reposición: '+fmtTCMixed(deudaDosMesesPenSinRepo,deudaDosMesesUsdSinRepo);
-    } else {
-      sinRepoPagarEl.style.display='none';
-    }
-  }
+  setKpi('kpi-pagar-mes', pagarEsteMesMostrar>0?fmtTCMixed(pagarPenMostrar,pagarUsdMostrar):'S/ 0.00', (pagarEsteMesMostrar>0?'pendiente de pago':'al día 🎉')+(excluirRepoPat?' · 👤 sin reposición':''), pagarEsteMesMostrar>0?'var(--amber)':'var(--green)');
   setKpi('kpi-inversiones', (invValorPEN>0||invValorUSDNativo>0)?fmtTCMixed(invValorPEN,invValorUSDNativo):'$ 0.00', invResumenFull.ultimaFecha?('al '+fmtFechaCorta(invResumenFull.ultimaFecha)):'sin valorizar', (invValorPEN>0||invValorUSDNativo>0)?'var(--teal)':'var(--text3)');
   setKpi('kpi-afp', afpSerieDash.length?fmtS(afpSaldoDash):'S/ 0.00', afpSerieDash.length?('actualizado '+afpSerieDash[afpSerieDash.length-1].fecha):'sin registros', afpSerieDash.length?'var(--purple)':'var(--text3)');
 
@@ -32734,6 +32741,17 @@ function setPatrimonioModoDeuda(modo){
   saveState();
   if(document.getElementById('page-dashboard')) renderDashboard();
 }
+// Toggle "Sin reposición" del Patrimonio Neto: no restar las cuotas 👤 que
+// otra persona te repone (cuotasRepoDe) — técnicamente es deuda con el
+// banco, pero si alguien más te la va a devolver, no es deuda real tuya.
+// Apagado por defecto (se sigue restando, el comportamiento de siempre) para
+// que a nadie le cambie el número sin decidirlo explícitamente. Combina con
+// cualquiera de los dos modos de arriba (Deuda total / Este + próx. mes).
+function toggleExcluirRepoEnPatrimonio(){
+  state.excluirRepoEnPatrimonio = !state.excluirRepoEnPatrimonio;
+  saveState();
+  if(document.getElementById('page-dashboard')) renderDashboard();
+}
 function renderInvPatrimonioToggleBtn(){
   const btn=document.getElementById('inv-patrimonio-toggle-btn');
   if(!btn) return;
@@ -34801,6 +34819,14 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.17",
+  "fecha": "18/12/26",
+  "cambios": [
+   "👤 Patrimonio Neto → nuevo botón \"Sin reposición\" (junto a \"Deuda total\"/\"Este + próx. mes\"): no resta las cuotas que alguien más te repone, igual que ya tenía la app de Miguel. Apagado por defecto, no te cambia el número si no lo activas.",
+   "👤 Dashboard → los widgets \"💳 Deuda tarjetas\" y \"📅 A pagar\" ya no muestran una línea chica aparte \"Sin reposición: ...\" debajo del monto — ahora el propio número principal (y el texto de abajo, con un \"· 👤 sin reposición\") cambia según el mismo toggle de Patrimonio Neto."
+  ]
+ },
  {
   "v": "v1.183.16",
   "fecha": "17/12/26",
