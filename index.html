@@ -1311,6 +1311,19 @@ body.compact-mode .anual-table{font-size:11px;}
 .cp-row-actions{display:flex;gap:4px;flex-shrink:0;}
 @media(max-width:600px){.cp-row{flex-wrap:wrap;}.cp-row-dias{min-width:0;}}
 
+/* Aprobaciones bancarias — badge de pendientes en el nav, y tarjetas de la
+   lista (una por correo detectado, con Aprobar/Rechazar). */
+.nav-badge{position:absolute;top:2px;right:2px;background:var(--red);color:#fff;font-size:9px;font-weight:700;line-height:1;padding:2px 5px;border-radius:9px;min-width:14px;text-align:center;}
+.pb-card{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;box-shadow:var(--card-shadow);}
+.pb-icon{width:38px;height:38px;border-radius:10px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.pb-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.pb-info-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+.pb-monto{font-size:16px;font-weight:700;font-family:var(--mono);}
+.pb-quien{font-size:12px;font-weight:600;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pb-meta{font-size:10px;color:var(--text3);}
+.pb-actions{display:flex;gap:6px;flex-shrink:0;}
+@media(max-width:600px){.pb-card{flex-wrap:wrap;}.pb-actions{width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}.pb-actions::-webkit-scrollbar{display:none;}.pb-actions>*{flex-shrink:0;}}
+
 
 /* ══ CALENDARIO ══ */
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:20px;}
@@ -1764,6 +1777,8 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
         <button class="nav-dropdown-item" id="nav-guia" onclick="showPage('guia')">📖 Cómo se calcula</button>
       </div>
     </div>
+
+    <button class="nav-tab" id="nav-aprobaciones" onclick="showPage('aprobaciones')" style="position:relative">🔔 Aprobaciones<span id="nav-aprobaciones-badge" class="nav-badge" style="display:none">0</span></button>
   </div>
   <div class="nav-scroll-hint" id="nav-scroll-hint">›</div>
   <div class="nav-right">
@@ -3456,6 +3471,169 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
   </div>
 </div>
 
+<!-- ══════════ PÁGINA: APROBACIONES BANCARIAS ══════════ -->
+<!-- Consumos/transferencias detectados automáticamente desde los correos del
+     banco (ver bankEmailWebhook en el bot) llegan aquí como "pendientes" —
+     nunca se registran solos, porque puede que ya se hayan cargado a mano
+     o que sean un movimiento entre cuentas propias que no es un gasto real. -->
+<div class="page" id="page-aprobaciones">
+<div class="container">
+
+  <div class="section-header" style="margin-bottom:16px;display:flex;align-items:center;gap:8px">
+    <div class="section-title" style="flex-shrink:0">🔔 Aprobaciones</div>
+    <div style="display:flex;gap:6px;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;flex:1;min-width:0">
+      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirCorreosImportantesModal()">📬 Correos importantes</button>
+      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirCorreosIgnoradosModal()">🚫 Correos ignorados</button>
+      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirAutoTarjetaModal()">🤖 Registro automático</button>
+      <button id="btn-vaciar-pendientes" class="config-action-btn danger" style="font-size:10px;display:none;flex-shrink:0" onclick="vaciarTodosPendientes()">🗑 Vaciar todos</button>
+    </div>
+  </div>
+
+  <div style="font-size:11px;color:var(--text3);margin-bottom:14px">Consumos y transferencias detectados en tu correo del banco. Revisa cada uno antes de que se registre — puede que ya lo hayas cargado a mano.</div>
+
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+    <label style="font-size:11px;color:var(--text3)">Ordenar por</label>
+    <select id="aprobaciones-orden" onchange="renderAprobacionesBanco()" style="font-size:11px;padding:5px 8px;border-radius:7px;background:var(--bg2);color:var(--text);border:1px solid var(--border2)">
+      <option value="fecha-desc">Fecha (más reciente primero)</option>
+      <option value="fecha-asc">Fecha (más antigua primero)</option>
+      <option value="banco">Banco (A-Z)</option>
+      <option value="reconocidos-primero">Reconocidos primero</option>
+      <option value="no-reconocidos-primero">No reconocidos primero</option>
+    </select>
+  </div>
+
+  <div id="aprobaciones-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div id="aprobaciones-empty" class="dash-empty" style="display:none">No tienes pendientes por aprobar. 🎉</div>
+
+</div>
+</div>
+
+<!-- MODAL: EDITAR/APROBAR PENDIENTE BANCARIO (crea el movimiento real) -->
+<div class="modal-overlay" id="pbq-overlay" onclick="if(event.target===this)cerrarAprobarRapidoModal()">
+  <div class="modal" style="width:380px">
+    <div class="modal-title"><span>✅ Aprobar movimiento</span><button class="modal-close" onclick="cerrarAprobarRapidoModal()">✕</button></div>
+    <div id="pbq-resumen" style="font-size:12px;line-height:1.75;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;margin-bottom:10px"></div>
+    <div id="pbq-duplicado-aviso" style="display:none;font-size:11px;background:var(--amber-bg);color:var(--amber);border-radius:8px;padding:8px 10px;margin-bottom:10px"></div>
+    <div class="field" id="pbq-cuenta-wrap" style="display:none"><label>🏦 ¿De cuál cuenta? <span style="font-size:10px;color:var(--text3)">(el correo no especifica cuál — detectamos más de una)</span></label>
+      <select id="pbq-cuenta"></select></div>
+    <div class="field"><label>🏷️ ¿Qué categoría le pones?</label><select id="pbq-cat"></select>
+      <div id="pbq-cat-hint" style="font-size:10px;color:var(--text3);margin-top:4px"></div></div>
+    <div class="field" id="pbq-descpf-wrap" style="display:none"><label>➖ ¿Descontar este monto de un pago frecuente? <span style="font-size:10px;color:var(--text3)">(solo pagos "base con descuentos" en la misma moneda)</span></label>
+      <select id="pbq-descpf"><option value="">No descontar</option></select>
+    </div>
+    <div class="field" id="pbq-deuda-wrap" style="display:none"><label>🤝 ¿Cargar a la deuda de una persona? <span style="font-size:10px;color:var(--text3)">(préstamos "me deben" en la misma moneda, o una deuda nueva)</span></label>
+      <select id="pbq-deuda" onchange="onDeudaCargoChange('pbq-deuda')"><option value="">No cargar a deuda</option></select>
+      <input id="pbq-deuda-new" type="text" placeholder="Nombre de la persona" style="display:none;margin-top:6px">
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="cerrarAprobarRapidoModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="confirmarAprobarRapido()">✅ Registrar</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="pbm-overlay" onclick="if(event.target===this)cerrarAprobarPendienteModal()">
+  <div class="modal" style="width:380px">
+    <div class="modal-title"><span id="pbm-title">Aprobar movimiento</span><button class="modal-close" onclick="cerrarAprobarPendienteModal()">✕</button></div>
+    <div id="pbm-noreconocido-info" style="display:none;font-size:11px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;margin-bottom:10px">
+      <div style="font-weight:600;color:var(--text2);margin-bottom:4px">⚠ No se pudo interpretar este correo automáticamente</div>
+      <div>Asunto: <span id="pbm-nr-asunto"></span></div>
+      <div>De: <span id="pbm-nr-remitente"></span></div>
+      <div id="pbm-nr-fragmento" style="margin-top:4px;color:var(--text3);white-space:pre-wrap;max-height:120px;overflow-y:auto"></div>
+    </div>
+    <div id="pbm-duplicado-aviso" style="display:none;font-size:11px;background:var(--amber-bg);color:var(--amber);border-radius:8px;padding:8px 10px;margin-bottom:10px">⚠ Ya existe un movimiento parecido — revisa que no sea el mismo antes de aprobar.</div>
+    <div class="field"><label>Descripción</label><input id="pbm-desc" type="text"></div>
+    <div class="field-row">
+      <div class="field"><label>Tipo</label>
+        <select id="pbm-tipo-mov" onchange="onAprobarPendienteMetodoChange()">
+          <option value="gasto">Gasto</option>
+          <option value="ingreso">Ingreso</option>
+        </select>
+      </div>
+      <div class="field"><label>Método de pago</label>
+        <select id="pbm-metodo" onchange="onAprobarPendienteMetodoChange()">
+          <option value="cuenta">Cuenta (débito / efectivo)</option>
+          <option value="tarjeta">Tarjeta de crédito</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" id="pbm-cuenta-wrap"><label>Cuenta</label><select id="pbm-cuenta"></select></div>
+    <div class="field" id="pbm-tarjeta-wrap" style="display:none"><label>Tarjeta</label><select id="pbm-tarjeta" onchange="onAprobarPendienteMetodoChange()"></select></div>
+    <div class="field-row">
+      <div class="field"><label>Monto</label><input id="pbm-monto" type="number" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Moneda</label>
+        <select id="pbm-currency" onchange="refrescarDescPFPend()"><option value="PEN">Soles (S/)</option><option value="USD">Dólares ($)</option></select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Fecha</label><input id="pbm-fecha" type="date"></div>
+      <div class="field"><label>Hora <small>(del correo)</small></label><input id="pbm-hora" type="time"></div>
+    </div>
+    <div class="field" id="pbm-cuota-wrap" style="display:none">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" id="pbm-es-cuota" style="width:auto" onchange="onPbmEsCuotaChange()"> ¿Es una compra a cuotas?
+      </label>
+    </div>
+    <div id="pbm-cuotas-detalle-wrap" style="display:none">
+      <div class="field-row">
+        <div class="field"><label>Número de cuotas</label><input id="pbm-num-cuotas" type="number" min="2" step="1" placeholder="Ej. 12"></div>
+        <div class="field" style="justify-content:flex-end">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:8px">
+            <input type="checkbox" id="pbm-con-interes" style="width:auto" onchange="onPbmConInteresChange()"> Con intereses
+          </label>
+        </div>
+      </div>
+      <div class="field" id="pbm-tea-wrap" style="display:none">
+        <label>TEA del banco (%) <span style="font-size:10px;color:var(--text3)">(Tasa Efectiva Anual)</span></label>
+        <input id="pbm-tea" type="number" step="0.01" placeholder="Ej. 45.90">
+      </div>
+    </div>
+    <div class="field"><label>Categoría</label><select id="pbm-cat"></select></div>
+    <div class="field"><label>Nota <span style="font-size:10px;color:var(--text3)">(opcional)</span></label><textarea id="pbm-nota" placeholder="Agrega un comentario o detalle..."></textarea></div>
+    <div class="field" id="pbm-descpf-wrap" style="display:none"><label>➖ ¿Descontar este monto de un pago frecuente? <span style="font-size:10px;color:var(--text3)">(solo pagos "base con descuentos" en la misma moneda)</span></label>
+      <select id="pbm-descpf"><option value="">No descontar</option></select>
+    </div>
+    <div class="field" id="pbm-deuda-wrap" style="display:none"><label>🤝 ¿Cargar a la deuda de una persona? <span style="font-size:10px;color:var(--text3)">(préstamos "me deben" en la misma moneda, o una deuda nueva)</span></label>
+      <select id="pbm-deuda" onchange="onDeudaCargoChange('pbm-deuda')"><option value="">No cargar a deuda</option></select>
+      <input id="pbm-deuda-new" type="text" placeholder="Nombre de la persona" style="display:none;margin-top:6px">
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="cerrarAprobarPendienteModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="confirmarAprobarPendiente()">✅ Registrar</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="ign-overlay" onclick="if(event.target===this)cerrarCorreosIgnoradosModal()">
+  <div class="modal" style="width:520px;max-width:96vw;max-height:90vh;overflow:auto">
+    <div class="modal-title"><span>🚫 Correos ignorados</span><button class="modal-close" onclick="cerrarCorreosIgnoradosModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.5">Los correos que coinciden con esta lista ya no llegan a Aprobaciones ni te avisa el bot por Telegram. Quita uno para volver a recibirlo.</div>
+    <div id="ign-list" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="ci-overlay" onclick="if(event.target===this)cerrarCorreosImportantesModal()">
+  <div class="modal" style="width:560px;max-width:96vw;max-height:90vh;overflow:auto">
+    <div class="modal-title"><span>📬 Correos importantes</span><button class="modal-close" onclick="cerrarCorreosImportantesModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.5">Correos que NO son del banco (ej. tu boleta de pago). Cuando llegue uno que coincida, el bot te avisa por Telegram y, si lo activas, te reenvía los archivos adjuntos. El script de Gmail lee esta lista solo, en su revisión de cada 10 minutos — no hace falta tocar el script. Los cambios se aplican en la siguiente revisión.</div>
+    <div id="ci-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:10px"></div>
+    <button class="config-action-btn neutral" style="font-size:11px" onclick="ciAgregar()">+ Agregar correo</button>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn" onclick="cerrarCorreosImportantesModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarCorreosImportantes()">Guardar</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="atc-overlay" onclick="if(event.target===this)cerrarAutoTarjetaModal()">
+  <div class="modal" style="width:440px;max-width:96vw">
+    <div class="modal-title"><span>🤖 Registro automático de tarjeta</span><button class="modal-close" onclick="cerrarAutoTarjetaModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.5">Cuando llega un correo del banco de un consumo de <b>tarjeta</b>, si se detecta sin ambigüedad a qué tarjeta va, no hay otro consumo igual ya registrado, el monto no supera el tope de abajo, y tu historial tiene una categoría clara para ese comercio (la más frecuente), el bot lo registra solo — sin pasar por 🔔 Aprobaciones — y te avisa por Telegram con botones para cambiar la categoría, editar, agregar ubicación o deshacer. Si algo de esto no se cumple, sigue cayendo a Aprobaciones como siempre.</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer"><input type="checkbox" id="atc-activo" style="width:auto">Activar registro automático</label>
+    <div class="field"><label>Monto tope <small>(en soles y en dólares — por encima, siempre va a Aprobaciones)</small></label><input id="atc-monto" type="number" step="1" min="1" placeholder="100"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="cerrarAutoTarjetaModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarAutoTarjeta()">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══════════ PÁGINA: AHORROS E INTERESES ══════════ -->
 <div class="page" id="page-ahorros-intereses">
 <div class="container">
@@ -4957,9 +5135,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.17';
-const APP_VERSION_DATE = '18/12/26 - 09:00'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '👤 Nuevo botón "Sin reposición" en Patrimonio Neto (como en la app de Miguel) — y los widgets "Deuda tarjetas"/"A pagar" ya no muestran una línea aparte: su número principal se adapta directo a ese mismo toggle.';
+const APP_VERSION = 'v1.183.18';
+const APP_VERSION_DATE = '18/12/26 - 16:00'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🔔 Nueva sección "Aprobaciones": los consumos y transferencias que detecta el correo del banco ya no se registran solos — llegan aquí para que los apruebes, edites o descartes con un toque.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -5107,6 +5285,7 @@ let state={
   customCuentas:{},
   cuentaColors:{},       // {nombreCuenta: colorHex} — colores de TODAS las cuentas (fijas y personalizadas)
   bancoDeCuenta:{},      // {claveCuenta: 'BBVA'} — agrupa cuentas/bolsillos de un mismo banco (solo etiqueta; no cambia ningún saldo)
+  correosIgnorados:[],   // [{id,remitente,clave,asunto,ts}] correos que NO quiero en Aprobaciones/Telegram
   pagosFrecuentes:[],    // gastos fijos recurrentes (luz, teléfono, etc.) — ver sección Deudas
   metasAhorro:[],        // metas de ahorro nombradas (vacaciones, auto, etc.) — ver Proyección
   customCategorias:{},   // {nombre: colorHex} — categorías extra creadas por el usuario
@@ -5173,6 +5352,11 @@ let DOC_REF = null;
 //  Ya no hace falta "fusionar" nada: solo se escriben las secciones que
 //  ESTE dispositivo cambió, y punto.
 let _lastSyncedMeta = null;
+// Pendientes de "🔔 Aprobaciones" (avisos del correo del banco) — viven en su
+// propia subcolección de Firestore (no en `state`/secciones), con su propio
+// listener en tiempo real (ver iniciarListenerTiempoReal). Colección chica
+// (unos pocos a la vez): se reconstruye completa en cada cambio.
+let pendientesBanco = [];
 // Guarda el detalle real (código + mensaje) del último error al intentar
 // cargar desde Firestore, para poder mostrarlo directo en el banner rojo
 // de la app — así no hace falta abrir la consola del navegador para saber
@@ -5792,6 +5976,18 @@ function eliminarActividad(logId){
         if(snap.cuentaColor){ if(!state.cuentaColors) state.cuentaColors={}; state.cuentaColors[nombre]=snap.cuentaColor; }
         if(snap.banco){ if(!state.bancoDeCuenta) state.bancoDeCuenta={}; state.bancoDeCuenta[nombre]=snap.banco; }
       }
+    } else if(entry.tipo==='correos_importantes_editado'){
+      if(ref.snapshotAntes===null) delete state.correosImportantes; else state.correosImportantes=ref.snapshotAntes;
+    } else if(entry.tipo==='pendiente_banco_aprobado'){
+      // Deshace lo que se creó al aprobar (movimiento, consumo de tarjeta o
+      // grupo de cuotas — _revertirMovOConsumo ya sabe distinguir los 3 por
+      // las claves presentes en ref) y repone el pendiente en Aprobaciones.
+      _revertirMovOConsumo(ref);
+      if(ref.pSnapshot) _restaurarPendienteBanco(ref.pSnapshot);
+    } else if(entry.tipo==='pendiente_banco_eliminado'){
+      if(ref.pSnapshot) _restaurarPendienteBanco(ref.pSnapshot);
+    } else if(entry.tipo==='pendiente_banco_vaciado'){
+      if(Array.isArray(ref.pendientesSnapshot)) ref.pendientesSnapshot.forEach(p=>_restaurarPendienteBanco(p));
     } else if(entry.tipo==='cuenta_suma_interes'){
       if(!state.sumaInteresA) state.sumaInteresA={};
       if(ref.destinoAntes) state.sumaInteresA[ref.cuentaKey]=ref.destinoAntes; else delete state.sumaInteresA[ref.cuentaKey];
@@ -7040,6 +7236,7 @@ function migrateState(){
   if(!state.cuentaColors)     state.cuentaColors={};
   if(!state.bancoDeCuenta)    state.bancoDeCuenta={};
   if(!Array.isArray(state.pagosFrecuentes)) state.pagosFrecuentes=[];
+  if(state.correosImportantes===undefined) state.correosImportantes=null; // null = nunca configurada (el script de Gmail usa su lista interna)
   if(!Array.isArray(state.metasAhorro)) state.metasAhorro=[];
   if(!state.customCategorias) state.customCategorias={};
   if(!state.servicios)        state.servicios={};
@@ -8997,6 +9194,7 @@ function showPage(name){
   if(name==='minijuegos')  initMinijuegos();
   if(name==='herr')        renderHerramientas();
   if(name==='hogar')       { HG.vista='lista'; renderHogar(); }
+  if(name==='aprobaciones') renderAprobacionesBanco();
 }
 
 // ── HELPERS ───────────────────────────────────────────
@@ -34820,6 +35018,16 @@ function seedDemo(){
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
  {
+  "v": "v1.183.18",
+  "fecha": "18/12/26",
+  "cambios": [
+   "🔔 Nueva sección \"Aprobaciones\" en el menú: los consumos y transferencias que detecta automáticamente el correo del banco ya no se registran solos — quedan como \"pendientes\" aquí (con un aviso en rojo en el menú cuando hay alguno) para que los apruebes con un toque, los edites antes (cuenta/tarjeta, categoría, fecha, si es en cuotas) o los descartes si no son un gasto real.",
+   "📬 \"Correos importantes\": puedes marcar remitentes o asuntos específicos de tu correo para que siempre lleguen a Aprobaciones, aunque no sean de un banco reconocido.",
+   "🤖 \"Registro automático\": por tarjeta, puedes activar que ciertos consumos se registren solos sin pedir aprobación cada vez.",
+   "🚫 \"Ignorar estos correos\": si un aviso no te sirve, puedes decirle al bot que no te lo vuelva a mandar."
+  ]
+ },
+ {
   "v": "v1.183.17",
   "fecha": "18/12/26",
   "cambios": [
@@ -36520,6 +36728,7 @@ async function initFirebase(){
 // ══════════════════════════════════════════════════════
 let _tcUnsubscribeListener = null;
 let _movsUnsubscribeListener = null;
+let _pendientesBancoUnsub = null;
 function iniciarListenerTiempoReal(){
   detenerListenerTiempoReal(); // por si quedó uno de una sesión anterior
   if(!DOC_REF) return;
@@ -36564,6 +36773,19 @@ function iniciarListenerTiempoReal(){
 
   _iniciarListenerMovs();
 
+  // Pendientes de aprobación bancaria — colección chica (unos pocos a la
+  // vez), así que simplemente se reconstruye completa en cada cambio en vez
+  // de diffear como con movimientos (no vale la pena la complejidad extra).
+  _pendientesBancoUnsub = DOC_REF.collection('pendientesBanco').onSnapshot(snap=>{
+    if(demoMode) return;
+    _lec.listener += snap.docChanges().length;
+    pendientesBanco = snap.docs.map(d=>d.data());
+    // Más nuevo primero, para que lo recién detectado se vea arriba.
+    pendientesBanco.sort((a,b)=>(b.creadoEn&&b.creadoEn.seconds||0)-(a.creadoEn&&a.creadoEn.seconds||0));
+    updateAprobacionesBadge();
+    const pageEl=document.getElementById('page-aprobaciones');
+    if(pageEl && pageEl.classList.contains('active')) renderAprobacionesBanco();
+  }, err=>console.warn('Listener de pendientes bancarios desconectado:', err));
 }
 
 // ── Listener de movimientos ACOTADO a los 2 últimos meses (el actual y el anterior) ──
@@ -36673,6 +36895,723 @@ setInterval(()=>{ if(!document.hidden) chequearCambiosNuevos(); }, 10*60*1000);
 function detenerListenerTiempoReal(){
   if(_tcUnsubscribeListener){ _tcUnsubscribeListener(); _tcUnsubscribeListener=null; }
   if(_movsUnsubscribeListener){ _movsUnsubscribeListener(); _movsUnsubscribeListener=null; }
+  if(_pendientesBancoUnsub){ _pendientesBancoUnsub(); _pendientesBancoUnsub=null; }
+}
+
+// ══════════════════════════════════════════════════════
+//  🔔 APROBACIONES BANCARIAS — correos del banco detectados por el Apps
+//  Script (CorreoBanco.gs) y mandados al webhook del bot, que los guarda acá
+//  como "pendientes" sin registrar nada solo. Primera versión portada desde
+//  financedb: incluye el camino rápido (Aprobar), Editar (con cuotas/TEA),
+//  Eliminar y Correos ignorados. NO incluye todavía "📬 Correos importantes"
+//  ni "🤖 Registro automático" (se pueden agregar después si hacen falta).
+// ══════════════════════════════════════════════════════
+function updateAprobacionesBadge(){
+  const badge=document.getElementById('nav-aprobaciones-badge');
+  if(!badge) return;
+  const n=pendientesBanco.length;
+  badge.style.display = n ? 'block' : 'none';
+  badge.textContent = n>9 ? '9+' : String(n);
+}
+// Intenta hacer calzar el "hint" que mandó el Apps Script (ej. 'BBVA',
+// 'Amex Platinum', 'CMR,Falabella') contra las cuentas/tarjetas REALES que
+// el usuario tiene configuradas ahora mismo en el app — nunca contra una
+// lista fija, así que si agrega o renombra una tarjeta, la próxima vez que
+// entre a Aprobaciones ya calza sin tocar nada del bot/script. Un hint
+// puede traer varias alternativas separadas por coma (se prueba cada una).
+function _normTexto(s){ return (s||'').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim(); }
+// Todas las cuentas que calzan con el cuentaHint del correo, ordenadas con
+// el mismo criterio de desempate que resolverCuentaOTarjeta() usa para
+// elegir "la mejor" (cands[0]): moneda del movimiento primero, luego tipo
+// Disponible/operativa. Se usa para saber si hay AMBIGÜEDAD (2+ candidatas,
+// ej. "Pibank Disponible" y "Pibank Ahorro" calzan igual con el hint
+// genérico "Pibank") y poder preguntar en vez de adivinar en silencio.
+function resolverCuentaCandidatos(p){
+  if(!p.cuentaHint) return [];
+  const alternativas=p.cuentaHint.split(',').map(_normTexto).filter(Boolean);
+  const cands=getAllAccountKeys().filter(k=>{
+    const nk=_normTexto(k), nb=_normTexto(getBanco(k));
+    return alternativas.some(h=>nk.includes(h)||h.includes(nk)||nb.includes(h)||h.includes(nb));
+  });
+  const monP=p.moneda==='USD'?'USD':'PEN';
+  cands.sort((a,b)=>((getAccountCurrency(a)===monP?0:1)-(getAccountCurrency(b)===monP?0:1))||((getAccountType(a)==='operativa'?0:1)-(getAccountType(b)==='operativa'?0:1)));
+  return cands;
+}
+function resolverCuentaOTarjeta(p){
+  if(p.tarjetaHint){
+    const alternativas=p.tarjetaHint.split(',').map(_normTexto).filter(Boolean);
+    const t=(state.tarjetas||[]).find(t=>{
+      const label=_normTexto(t.banco+(t.cat?' '+t.cat:''));
+      const soloBanco=_normTexto(t.banco);
+      return alternativas.some(h=>label.includes(h)||h.includes(soloBanco));
+    });
+    if(t) return {tipo:'tarjeta', id:t.id, label:t.banco+(t.cat?' '+t.cat:'')};
+  }
+  if(p.cuentaHint){
+    const key=resolverCuentaCandidatos(p)[0];
+    if(key) return {tipo:'cuenta', id:key, label:accLabel(key)};
+  }
+  return null;
+}
+function _ordenarPendientesBanco(lista, orden){
+  const arr=[...lista];
+  switch(orden){
+    case 'fecha-asc':
+      return arr.sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+    case 'banco':
+      return arr.sort((a,b)=>(a.banco||'').localeCompare(b.banco||'', 'es', {sensitivity:'base'}));
+    case 'reconocidos-primero':
+      return arr.sort((a,b)=>(a.noReconocido?1:0)-(b.noReconocido?1:0) || (b.fecha||'').localeCompare(a.fecha||''));
+    case 'no-reconocidos-primero':
+      return arr.sort((a,b)=>(b.noReconocido?1:0)-(a.noReconocido?1:0) || (b.fecha||'').localeCompare(a.fecha||''));
+    case 'fecha-desc':
+    default:
+      return arr.sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
+  }
+}
+function renderAprobacionesBanco(){
+  const list=document.getElementById('aprobaciones-list');
+  if(!list) return;
+  document.getElementById('aprobaciones-empty').style.display = pendientesBanco.length ? 'none' : 'block';
+  const btnVaciar=document.getElementById('btn-vaciar-pendientes');
+  if(btnVaciar) btnVaciar.style.display = pendientesBanco.length ? 'inline-block' : 'none';
+  const ordenSel=document.getElementById('aprobaciones-orden');
+  const orden = ordenSel ? ordenSel.value : 'fecha-desc';
+  const pendientesOrdenados = _ordenarPendientesBanco(pendientesBanco, orden);
+  list.innerHTML = pendientesOrdenados.map(p=>{
+    if(p.noReconocido){
+      return `<div class="pb-card" id="pb-card-${p.id}" style="align-items:flex-start">
+        <div class="pb-icon">❓</div>
+        <div class="pb-info">
+          <div class="pb-info-top"><span class="pb-quien">${escapeHtml(p.banco||'Desconocido')} — no reconocido</span></div>
+          <div class="pb-meta">Asunto: "${escapeHtml(p.asunto||'')}"${p.remitente?' · De: '+escapeHtml(p.remitente):''}</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:4px">Completa los datos a mano con "Editar".</div>
+        </div>
+        <div class="pb-actions">
+          <button class="config-action-btn danger" style="font-size:10px" onclick="eliminarPendiente('${p.id}')">🗑 Eliminar</button>
+          <button class="config-action-btn neutral" style="font-size:10px" onclick="ignorarCorreoPendiente('${p.id}')" title="No volver a mostrar correos como este">🚫 Ignorar</button>
+          <button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="abrirAprobarPendienteModal('${p.id}')">✏ Editar / Cuotas</button>
+        </div>
+      </div>`;
+    }
+    const sym = p.moneda==='USD' ? '$' : 'S/';
+    const esIngreso = p.tipoMovimiento==='ingreso';
+    const resuelto = resolverCuentaOTarjeta(p);
+    const candidatosAmb = resuelto && resuelto.tipo==='cuenta' ? resolverCuentaCandidatos(p) : [];
+    const catSugerida = suggestCategoriaForDesc(p.descripcion);
+    const iconoTipo = esIngreso ? '⬆️' : '⬇️';
+    return `<div class="pb-card" id="pb-card-${p.id}" style="align-items:flex-start">
+      <div class="pb-icon">${iconoTipo}</div>
+      <div class="pb-info">
+        <div class="pb-info-top">
+          <span class="pb-monto" style="color:${esIngreso?'var(--green)':'var(--text)'}">${sym} ${M(numFmt(p.monto))}</span>
+          <span class="pb-quien">${escapeHtml(p.descripcion||'Sin nombre')}</span>
+          <span class="cp-badge ${esIngreso?'entregado':'en-camino'}">${esIngreso?'Ingreso':'Gasto'}</span>
+        </div>
+        <div class="pb-meta">${escapeHtml(p.banco||'')} · ${escapeHtml(p.tipoLabel||'')} · ${fmtFechaCorta(p.fecha)}${horaPendienteTxt(p)?' '+horaPendienteTxt(p):''}</div>
+        <div class="pb-meta" style="margin-top:2px">
+          ${resuelto ? `Va a: <b>${escapeHtml(resuelto.label)}</b> ${resuelto.tipo==='tarjeta'?'(tarjeta)':'(cuenta)'}${candidatosAmb.length>1?' <span style="color:var(--amber)">⚠ ambiguo, revisa con Aprobar rápido</span>':''}` : `<span style="color:var(--amber)">⚠ No se detectó a qué cuenta/tarjeta va — usa Editar</span>`}
+          ${catSugerida?` · Categoría sugerida: <b>${escapeHtml(catSugerida)}</b>`:' · Sin categoría sugerida'}
+        </div>
+        ${pfPendienteHtml(p)}
+      </div>
+      <div class="pb-actions">
+        <button class="config-action-btn danger" style="font-size:10px" onclick="eliminarPendiente('${p.id}')">🗑 Eliminar</button>
+        <button class="config-action-btn neutral" style="font-size:10px" onclick="ignorarCorreoPendiente('${p.id}')" title="No volver a mostrar correos como este">🚫 Ignorar</button>
+        <button class="config-action-btn neutral" style="font-size:10px" onclick="abrirAprobarPendienteModal('${p.id}')">✏ Editar / Cuotas</button>
+        <button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="aprobarRapido('${p.id}')" ${resuelto?'':'disabled title="Primero usa Editar para elegir cuenta/tarjeta"'}>✅ Aprobar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+// Compara fecha+monto contra el historial ya cargado (movimientos de
+// cuenta + consumos de tarjeta) — la descripción casi nunca va a calzar
+// exacto (el banco manda "PLUZ ENERGIA APP", uno a mano quizás puso "Luz"),
+// así que solo avisa, nunca bloquea.
+function buscarPosibleDuplicado(fecha, monto){
+  if(!(monto>0)) return null;
+  const objetivo = Math.round(Number(monto)*100);
+  const enMovs = (state.movimientos||[]).find(m=>m.date===fecha && Math.round(Number(m.amount)*100)===objetivo);
+  if(enMovs) return enMovs.desc||'un movimiento';
+  for(const t of (state.tarjetas||[])){
+    for(const arr of Object.values(t.movs||{})){
+      const found=(arr||[]).find(m=>m.fecha===fecha && Math.round(Number(m.monto)*100)===objetivo);
+      if(found) return found.desc||'un consumo de tarjeta';
+    }
+  }
+  return null;
+}
+// Hora (HH:MM) que trajo el correo del banco; '' si no vino una válida.
+function horaDePendiente(p){
+  const m=/^(\d{1,2}):(\d{2})/.exec(String((p&&p.hora)||''));
+  return (m && +m[1]<24 && +m[2]<60) ? m[1].padStart(2,'0')+':'+m[2] : '';
+}
+// "14:32" o "14:32 (aprox.)" cuando la hora no salió del cuerpo del correo sino de la llegada.
+function horaPendienteTxt(p){
+  const h=horaDePendiente(p);
+  if(!h) return '';
+  return h+((p.horaOrigen && p.horaOrigen!=='correo')?' (aprox.)':'');
+}
+// Llena un desplegable de categoría OBLIGATORIO: arranca en "Elige una categoría"
+// (no se puede registrar así), con la sugerida del historial ya marcada si existe
+// y la opción explícita "Sin categoría" para quien de verdad no quiera ponerla.
+function _llenarSelectCatPendiente(id, sugerida){
+  const sel=document.getElementById(id); if(!sel) return;
+  const cats=Object.keys(getAllCategorias());
+  sel.innerHTML='<option value="" disabled>— Elige una categoría —</option><option value="__none__">Sin categoría</option>'
+    +cats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  sel.value=(sugerida && cats.includes(sugerida)) ? sugerida : '';
+}
+// Convierte el valor del desplegable obligatorio: undefined = "Sin categoría"; null = no eligió.
+function _leerCatPendiente(id){
+  const v=document.getElementById(id).value;
+  if(!v) return null;
+  return v==='__none__' ? undefined : v;
+}
+// ── 💡 Pagos/ingresos frecuentes vs. avisos del banco (Aprobaciones) ──
+// Mismas reglas que el bot: FIJO = mismo monto (y el "Texto del correo" si lo
+// tiene); VARIABLE = el "Texto del correo" aparece en la descripción.
+// `motivo` = qué impide reconocerlo/registrarlo solo.
+function pfEvaluarPendienteApp(p, destinoElegido){
+  if(!p||p.noReconocido||!(Number(p.monto)>0)||!p.fecha) return [];
+  const esIngreso=p.tipoMovimiento==='ingreso';
+  const monto=Number(p.monto), moneda=p.moneda==='USD'?'USD':'PEN', sym=moneda==='USD'?'$':'S/';
+  const [y,mo]=String(p.fecha).split('-').map(Number); if(!y||!mo) return [];
+  const mk=y+'-'+String(mo).padStart(2,'0');
+  const resuelto=destinoElegido||resolverCuentaOTarjeta(p);
+  const bancoNorm=_normTexto(p.banco||'');
+  const hints=[p.tarjetaHint,p.cuentaHint].filter(Boolean).join(',').split(',').map(_normTexto).filter(Boolean);
+  const descNorm=_normTexto(p.descripcion||'');
+  const hintGenerico=hints.every(h=>h===bancoNorm||bancoNorm.includes(h)||h.includes(bancoNorm));
+  const labelDest=pf=>{ if(pf.tipo!=='ingreso'&&pf.metodoPago!=='cuenta'){ const t=getTarjeta(pf.destino); return t?t.banco+(t.cat?' '+t.cat:''):'(una tarjeta que ya no existe)'; } return pf.destino||''; };
+  return (state.pagosFrecuentes||[]).filter(pf=>(pf.tipo==='ingreso')===esIngreso).map(pf=>{
+    const palabras=String(pf.textoCorreo||'').split(/[,;\n]/).map(_normTexto).filter(w=>w.length>=3);
+    const textoCalza=palabras.some(w=>descNorm.includes(w));
+    const montoIgual=pf.tipoMonto==='fijo'&&Math.round(Number(pf.montoFijo)*100)===Math.round(monto*100);
+    const relevante=pf.tipoMonto==='fijo'?(palabras.length?textoCalza:montoIgual):(palabras.length>0&&textoCalza);
+    const out={pf,mk,relevante,motivo:null,bloqueo:false};
+    if(!relevante) return out;
+    const fail=(m,b)=>{ out.motivo=m; out.bloqueo=!!b; return out; };
+    if((pf.frecuencia||'mensual')!=='mensual') return fail('es un pago '+pf.frecuencia+' (regístralo desde Pagos frecuentes)',true);
+    if((pf.currency||'PEN')!==moneda) return fail('su moneda es '+(pf.currency||'PEN')+' y el aviso es en '+moneda,true);
+    if(pf.tipoMonto!=='fijo'&&pf.tipoMonto!=='variable') return fail('es "base con descuentos" (regístralo desde Pagos frecuentes para aplicar los descuentos)',true);
+    if(!pfActivoEnMes(pf,y,mo-1)) return fail('no le corresponde '+mk+' (fuera de su duración)',true);
+    if(pf.pagosRegistrados&&pf.pagosRegistrados[mk]) return fail('ya figura como pagado en '+mk,true);
+    if(pf.tipoMonto==='fijo'&&!montoIgual) return fail('su monto fijo es '+sym+' '+numFmt(pf.montoFijo)+' y el aviso trae '+sym+' '+numFmt(monto));
+    if(!pf.destino) return fail('no tiene cuenta o tarjeta configurada',true);
+    const porTarjeta=!esIngreso&&pf.metodoPago!=='cuenta';
+    const porTexto=palabras.length>0&&textoCalza;
+    if(resuelto&&!(porTexto&&hintGenerico)){
+      if(resuelto.tipo===(porTarjeta?'tarjeta':'cuenta')&&resuelto.id===pf.destino) return out;
+      return fail('el aviso apunta a '+(resuelto.label||resuelto.id)+' pero este pago usa '+labelDest(pf));
+    }
+    let label='';
+    if(porTarjeta){ const t=getTarjeta(pf.destino); label=t?_normTexto(t.banco+' '+(t.cat||'')):''; } else label=_normTexto(getBanco(pf.destino)||pf.destino);
+    if(!label) return fail('su cuenta o tarjeta ya no existe (edítalo en Pagos frecuentes)',true);
+    const bancoDesconocido=!bancoNorm||bancoNorm==='desconocido';
+    if(bancoDesconocido&&hints.length===0&&porTexto&&montoIgual) return out;
+    if(!((bancoNorm&&label.includes(bancoNorm))||hints.some(h=>label.includes(h)))) return fail('el aviso es de '+(p.banco||'otro banco')+' y este pago usa '+labelDest(pf));
+    return out;
+  });
+}
+// Línea + botones en la tarjeta del aviso (Aprobaciones)
+function pfPendienteHtml(p){
+  try{
+    const ev=pfEvaluarPendienteApp(p).filter(e=>e.relevante);
+    if(!ev.length) return '';
+    const ok=ev.filter(e=>!e.motivo);
+    const btn=(e)=>`<button type="button" class="config-action-btn neutral" style="font-size:10px;margin:4px 6px 0 0" onclick="registrarComoPFPendiente('${p.id}','${e.pf.id}')">💡 Registrar como «${escapeHtml(String(e.pf.nombre).slice(0,24))}»</button>`;
+    let h='';
+    if(ok.length===1) h+=`<div style="font-size:11px;color:var(--green);margin-top:4px">💡 Coincide con tu ${ok[0].pf.tipo==='ingreso'?'ingreso':'pago'} frecuente <b>${escapeHtml(ok[0].pf.nombre)}</b> — al aprobar se marca como pagado ${escapeHtml(ok[0].mk)}.</div>`+btn(ok[0]);
+    else if(ok.length>1) h+=`<div style="font-size:11px;color:var(--amber);margin-top:4px">💡 Calza con varios pagos frecuentes (${ok.map(e=>'«'+escapeHtml(e.pf.nombre)+'»').join(', ')}): elige cuál es.</div>`+ok.map(btn).join('');
+    else ev.forEach(e=>{ h+=`<div style="font-size:11px;color:var(--amber);margin-top:4px">💡 Parece tu pago frecuente <b>${escapeHtml(e.pf.nombre)}</b>, pero ${escapeHtml(e.motivo)}.</div>`+(e.bloqueo?'':btn(e)); });
+    return h;
+  }catch(err){ console.warn('pfPendienteHtml:',err); return ''; }
+}
+// 💡 Registrar el aviso como pago/ingreso frecuente (crea el movimiento/consumo con el nombre y la categoría del frecuente y marca el mes)
+function registrarComoPFPendiente(pendId, pfId){
+  const p=pendientesBanco.find(x=>x.id===pendId); if(!p) return;
+  const e=pfEvaluarPendienteApp(p).find(x=>x.pf.id===pfId);
+  const pf=(state.pagosFrecuentes||[]).find(x=>x.id===pfId);
+  if(!pf||!e){ alert('Ese pago frecuente ya no existe.'); return; }
+  if(e.bloqueo||(pf.tipoMonto!=='fijo'&&pf.tipoMonto!=='variable')){ alert('No se puede registrar como «'+pf.nombre+'»: '+(e.motivo||'tipo no compatible')+'.'); return; }
+  if((pf.frecuencia||'mensual')!=='mensual'){ alert('Ese pago frecuente no es mensual: regístralo desde Pagos frecuentes.'); return; }
+  const dup=buscarPosibleDuplicado(p.fecha,p.monto);
+  if(dup && !confirm('Ya existe «'+dup+'» el '+fmtFechaCorta(p.fecha)+' por el mismo monto.\n\n¿Registrar igual como «'+pf.nombre+'»? (si ya lo habías registrado a mano, se duplicaría)')) return;
+  const [y,mo]=p.fecha.split('-').map(Number);
+  const ok=ejecutarPagoFrecuente(pf, Number(p.monto), y, mo-1, undefined, p.fecha, {hora:horaDePendiente(p)||undefined});
+  if(ok===false) return; // alert ya mostrado (tarjeta inexistente): el aviso se queda
+  quitarPendientesBanco([p.id],'aprobado');
+}
+// Al aprobar un aviso a mano: si calza sin ambigüedad con un pago frecuente (con la cuenta/tarjeta elegida), también marca ese mes como pagado.
+function pfMarcarTrasAprobar(p, destino, tipoMov, monto, currency, fecha){
+  try{
+    const pseudo={...p, tipoMovimiento:tipoMov==='ingreso'?'ingreso':'gasto', monto, moneda:currency, fecha, descripcion:p.descripcion||''};
+    const ok=pfEvaluarPendienteApp(pseudo,destino).filter(e=>e.relevante&&!e.motivo);
+    if(ok.length!==1) return '';
+    const pf=ok[0].pf;
+    if(!pf.pagosRegistrados) pf.pagosRegistrados={};
+    pf.pagosRegistrados[ok[0].mk]={monto:Number(monto),fecha};
+    pfMarcarCuotaDM(pf,ok[0].mk);
+    return pf.nombre;
+  }catch(err){ console.warn('pfMarcarTrasAprobar:',err); return ''; }
+}
+function _registrarDesdePendiente(p, {desc, tipoMov, destino, monto, currency, fecha, cat, hora, descSelId, nota, cuotas}){
+  if(tipoMov==='ingreso' && destino.tipo==='tarjeta'){ alert('No se puede registrar un ingreso a una tarjeta de crédito — elige una cuenta.'); return false; }
+  if(destino.tipo!=='tarjeta') cuotas=null; // seguridad: cuotas solo tienen sentido en tarjeta
+  let refCreado={};
+  if(destino.tipo==='cuenta'){
+    const mv={
+      id:'pb-mov-'+Date.now(), type: tipoMov==='ingreso'?'income':'expense', desc, amount:monto,
+      account:destino.id, date:fecha, currency, cat,
+    };
+    if(nota) mv.note=nota;
+    if(hora) mv.hora=hora; // hora real del correo; sin ella pushMovimiento usa la hora de la aprobación
+    // 🐛 antes de este fix (ya corregido en financedb), aprobar un pendiente
+    // directo a una CUENTA (no tarjeta) nunca tocaba el saldo — solo se
+    // creaba el movimiento. El saldo quedaba desactualizado hasta el
+    // próximo ajuste manual.
+    if(tipoMov==='ingreso') state.cuentas[destino.id]=(state.cuentas[destino.id]||0)+monto;
+    else state.cuentas[destino.id]=(state.cuentas[destino.id]||0)-monto;
+    pushMovimiento(mv);
+    refCreado={movId:mv.id};
+    if(descSelId) aplicarDescuentoPF(descSelId, desc, monto, mv.id, fecha, currency);
+  } else if(cuotas){
+    // Compra a cuotas marcada al editar un pendiente del banco — mismo
+    // cálculo y mismo tipo de actividad (con grupoCuotaId) que al crear una
+    // compra a cuotas desde cero, para que quede igual de deshacible.
+    const t=getTarjeta(destino.id);
+    if(!t){ alert('Esa tarjeta ya no existe — selecciona otra.'); return false; }
+    if(!t.movs) t.movs={};
+    const {numCuotas, conInteres, tea}=cuotas;
+    const grupoCuotaId='cgrp'+Date.now();
+    const cuotaCalculada=conInteres?calcularCuotaFrances(monto,tea,numCuotas):monto/numCuotas;
+    const cuotaRedondeada=Math.round(cuotaCalculada*100)/100;
+    let sumaAcumulada=0;
+    const mkPrimera=getBillingMonthKey(fecha,t);
+    let primeraCuotaId=null;
+    for(let i=1;i<=numCuotas;i++){
+      const fechaCuota=i===1?fecha:sumarMesesConDia(fecha,i-1);
+      let montoEsta;
+      if(conInteres){ montoEsta=cuotaRedondeada; }
+      else if(i<numCuotas){ montoEsta=cuotaRedondeada; sumaAcumulada+=montoEsta; }
+      else { montoEsta=Math.round((monto-sumaAcumulada)*100)/100; }
+      const mk=tcMkAddMonths(mkPrimera,i-1);
+      if(!t.movs[mk]) t.movs[mk]=[];
+      const nuevoTc={id:'pb-tcm-'+Date.now()+'c'+i,desc:`${desc} — Cuota ${i}/${numCuotas}`,fecha:fechaCuota,monto:montoEsta,pagado:false,cat,currency,grupoCuotaId,cuotaNumero:i,cuotaTotal:numCuotas,conIntereses:conInteres};
+      if(nota) nuevoTc.note=nota;
+      if(i===1){ nuevoTc.hora=hora||horaLimaActual(); primeraCuotaId=nuevoTc.id; }
+      if(conInteres) nuevoTc.tea=tea;
+      t.movs[mk].push(nuevoTc);
+    }
+    logActividad('tc_consumo', `Editado y aprobado desde correo del banco: ${desc} a ${numCuotas} cuotas (${t.banco}${t.cat?' '+t.cat:''})`, {tarjetaId:t.id, grupoCuotaId});
+    refCreado={tarjetaId:t.id, grupoCuotaId};
+    // ➖ el vínculo (descuento de pago frecuente) se ancla a la PRIMERA
+    // cuota, por el MONTO TOTAL de la compra (no el de una sola cuota) —
+    // así, si luego se borra la compra completa, se limpia solo.
+    if(descSelId&&primeraCuotaId) aplicarDescuentoPF(descSelId, desc, monto, primeraCuotaId, fecha, currency);
+  } else {
+    const t=getTarjeta(destino.id);
+    if(!t){ alert('Esa tarjeta ya no existe — selecciona otra.'); return false; }
+    const monthKey=getBillingMonthKey(fecha, t);
+    if(!t.movs) t.movs={};
+    if(!t.movs[monthKey]) t.movs[monthKey]=[];
+    const nuevoTc={ id:'pb-tcm-'+Date.now(), desc, fecha, monto, pagado:false, cat, currency, hora:hora||horaLimaActual() };
+    if(nota) nuevoTc.note=nota;
+    t.movs[monthKey].push(nuevoTc);
+    refCreado={tarjetaId:t.id, monthKey, consumoId:nuevoTc.id};
+    if(descSelId) aplicarDescuentoPF(descSelId, desc, monto, nuevoTc.id, fecha, currency);
+  }
+  logActividad('pendiente_banco_aprobado', `Aprobado desde correo del banco: ${desc} — ${currency==='USD'?'$':'S/'} ${numFmtSigned(monto,2)}`, {pendienteId:p.id, pSnapshot:{...p}, ...refCreado});
+  const pfMarcado=pfMarcarTrasAprobar(p,destino,tipoMov,monto,currency,fecha);
+  saveState();
+  quitarPendientesBanco([p.id],'aprobado');
+  toast(pfMarcado?('✅ Movimiento registrado · 💡 marcado como pagado en «'+pfMarcado+'»'):'✅ Movimiento registrado');
+  try{ if(pfMarcado&&typeof renderPagosFrecuentes==='function') renderPagosFrecuentes(); }catch(e){}
+  return true;
+}
+// Camino rápido: usa tal cual lo que se detectó/sugirió, pero SIEMPRE
+// muestra un resumen completo antes de registrar (poder ver a qué
+// cuenta/tarjeta va, si es ingreso o gasto, categoría, etc. antes de
+// confirmar) — si algo no calza, se cancela y se usa "Editar" en su lugar.
+let aprobarRapidoId=null;
+function aprobarRapido(id){
+  const p=pendientesBanco.find(x=>x.id===id);
+  if(!p) return;
+  const resuelto=resolverCuentaOTarjeta(p);
+  if(!resuelto){ alert('No se detectó a qué cuenta/tarjeta va este movimiento — usa "Editar" para elegirla a mano.'); return; }
+  aprobarRapidoId=id;
+  const sym=p.moneda==='USD'?'$':'S/';
+  const sug=suggestCategoriaForDesc(p.descripcion);
+  const hTxt=horaPendienteTxt(p);
+  // Si el hint del correo calza con MÁS de una cuenta (ej. "Pibank" calza
+  // con Disponible y con Ahorro), no asumimos en silencio cuál: se muestra
+  // un selector con todas las candidatas, con la detectada automáticamente
+  // ya puesta por defecto, para elegir la correcta en un toque.
+  const candidatos = resuelto.tipo==='cuenta' ? resolverCuentaCandidatos(p) : [];
+  const wrapCta=document.getElementById('pbq-cuenta-wrap');
+  if(candidatos.length>1){
+    document.getElementById('pbq-cuenta').innerHTML=candidatos.map(k=>`<option value="${escapeHtml(k)}"${k===resuelto.id?' selected':''}>${escapeHtml(accLabel(k))}</option>`).join('');
+    wrapCta.style.display='';
+  } else {
+    wrapCta.style.display='none';
+  }
+  document.getElementById('pbq-resumen').innerHTML=
+    `<div>${p.tipoMovimiento==='ingreso'?'⬆️ <b>Ingreso</b>':'⬇️ <b>Gasto</b>'} · ${escapeHtml(p.banco||'')}</div>`+
+    `<div>📝 ${escapeHtml(p.descripcion||'Sin nombre')}</div>`+
+    `<div class="money">💰 <b>${sym} ${M(numFmt(p.monto))}</b></div>`+
+    `<div>${resuelto.tipo==='tarjeta'?'💳':'🏦'} Va a: <b>${escapeHtml(resuelto.label)}</b> ${resuelto.tipo==='tarjeta'?'(tarjeta)':'(cuenta)'}${candidatos.length>1?' <span style="color:var(--amber)">⚠ revisa abajo</span>':''}</div>`+
+    `<div>📅 ${fmtFechaCorta(p.fecha)}${hTxt?' · 🕐 '+escapeHtml(hTxt):''}</div>`;
+  const dup=buscarPosibleDuplicado(p.fecha, p.monto);
+  const avisoEl=document.getElementById('pbq-duplicado-aviso');
+  avisoEl.style.display=dup?'block':'none';
+  if(dup) avisoEl.textContent=`⚠ Ya existe "${dup}" el ${fmtFechaCorta(p.fecha)} por el mismo monto — revisa que no sea el mismo.`;
+  _llenarSelectCatPendiente('pbq-cat', sug);
+  refrescarDescPF('pbq-descpf','pbq-descpf-wrap',p.moneda,p.monto>0,true);
+  document.getElementById('pbq-cat-hint').innerHTML = sug
+    ? `Sugerida por tu historial: <b>${escapeHtml(sug)}</b> (puedes cambiarla)`
+    : 'Sin sugerencia para este comercio: elige una categoría (o «Sin categoría»).';
+  document.getElementById('pbq-overlay').classList.add('open');
+}
+function cerrarAprobarRapidoModal(){
+  document.getElementById('pbq-overlay').classList.remove('open');
+  aprobarRapidoId=null;
+}
+function confirmarAprobarRapido(){
+  const p=pendientesBanco.find(x=>x.id===aprobarRapidoId);
+  if(!p){ cerrarAprobarRapidoModal(); return; }
+  let resuelto=resolverCuentaOTarjeta(p);
+  if(!resuelto){ alert('Ya no se pudo resolver la cuenta/tarjeta — usa "Editar".'); return; }
+  // Si se mostró el selector de cuenta (hint ambiguo), manda lo que el
+  // usuario eligió ahí por sobre la adivinada automáticamente.
+  const wrapCta=document.getElementById('pbq-cuenta-wrap');
+  if(resuelto.tipo==='cuenta' && wrapCta && wrapCta.style.display!=='none'){
+    const elegida=document.getElementById('pbq-cuenta').value;
+    if(elegida) resuelto={tipo:'cuenta', id:elegida, label:accLabel(elegida)};
+  }
+  const cat=_leerCatPendiente('pbq-cat');
+  if(cat===null){ alert('Elige una categoría (o «Sin categoría») antes de registrar.'); return; }
+  if(_registrarDesdePendiente(p, {desc:p.descripcion, tipoMov:p.tipoMovimiento||'gasto', destino:resuelto, monto:p.monto, currency:p.moneda, fecha:p.fecha, cat, hora:horaDePendiente(p), descSelId:'pbq-descpf'})){
+    cerrarAprobarRapidoModal();
+  }
+}
+let aprobarPendienteId=null;
+function abrirAprobarPendienteModal(id){
+  const p=pendientesBanco.find(x=>x.id===id);
+  if(!p) return;
+  aprobarPendienteId=id;
+  document.getElementById('pbm-title').textContent = (p.noReconocido?'✏ Completar movimiento':'✏ Editar movimiento')+' — '+(p.banco||'');
+  document.getElementById('pbm-noreconocido-info').style.display = p.noReconocido ? 'block' : 'none';
+  if(p.noReconocido){
+    document.getElementById('pbm-nr-asunto').textContent = p.asunto||'(sin asunto)';
+    document.getElementById('pbm-nr-remitente').textContent = p.remitente||'(desconocido)';
+    document.getElementById('pbm-nr-fragmento').textContent = p.fragmentoCuerpo||'';
+  }
+  document.getElementById('pbm-desc').value = p.descripcion||'';
+  document.getElementById('pbm-tipo-mov').value = p.tipoMovimiento==='ingreso' ? 'ingreso' : 'gasto';
+  const resuelto = resolverCuentaOTarjeta(p);
+  const cuentas=cuentasDeMoneda('PEN').concat(cuentasDeMoneda('USD'));
+  document.getElementById('pbm-cuenta').innerHTML=optsCuentas(cuentas);
+  const tarjetas=state.tarjetas||[];
+  document.getElementById('pbm-tarjeta').innerHTML=tarjetas.map(t=>`<option value="${t.id}">${escapeHtml(t.banco)}${t.cat?' '+escapeHtml(t.cat):''}</option>`).join('');
+  document.getElementById('pbm-metodo').value = (resuelto&&resuelto.tipo==='tarjeta') ? 'tarjeta' : 'cuenta';
+  if(resuelto){
+    if(resuelto.tipo==='cuenta') document.getElementById('pbm-cuenta').value=resuelto.id;
+    else document.getElementById('pbm-tarjeta').value=resuelto.id;
+  }
+  document.getElementById('pbm-monto').value = p.monto||'';
+  document.getElementById('pbm-currency').value = p.moneda||'PEN';
+  document.getElementById('pbm-fecha').value = p.fecha||todayLocalISO();
+  document.getElementById('pbm-nota').value = '';
+  document.getElementById('pbm-es-cuota').checked = false;
+  document.getElementById('pbm-num-cuotas').value = '';
+  document.getElementById('pbm-con-interes').checked = false;
+  document.getElementById('pbm-tea').value = '';
+  onPbmEsCuotaChange();
+  onAprobarPendienteMetodoChange();
+  updateCategorySelects();
+  _llenarSelectCatPendiente('pbm-cat', suggestCategoriaForDesc(p.descripcion));
+  document.getElementById('pbm-hora').value = horaDePendiente(p);
+  refrescarDescPFPend(true);
+  const dup = p.monto>0 ? buscarPosibleDuplicado(p.fecha, p.monto) : null;
+  const avisoEl = document.getElementById('pbm-duplicado-aviso');
+  avisoEl.style.display = dup ? 'block' : 'none';
+  if(dup) avisoEl.textContent = `⚠ Ya existe "${dup}" el ${fmtFechaCorta(p.fecha)} por el mismo monto — revisa que no sea el mismo antes de aprobar.`;
+  document.getElementById('pbm-overlay').classList.add('open');
+}
+function cerrarAprobarPendienteModal(){
+  document.getElementById('pbm-overlay').classList.remove('open');
+  aprobarPendienteId=null;
+}
+function onAprobarPendienteMetodoChange(){
+  const esIngreso=document.getElementById('pbm-tipo-mov').value==='ingreso';
+  const metodoSel=document.getElementById('pbm-metodo');
+  // Este app no tiene el concepto de "ingreso a una tarjeta de crédito" —
+  // si se elige Ingreso, se fuerza el método a Cuenta.
+  if(esIngreso) metodoSel.value='cuenta';
+  [...metodoSel.options].forEach(o=>{ if(o.value==='tarjeta') o.disabled=esIngreso; });
+  const esTarjeta=metodoSel.value==='tarjeta';
+  document.getElementById('pbm-cuenta-wrap').style.display=esTarjeta?'none':'block';
+  document.getElementById('pbm-tarjeta-wrap').style.display=esTarjeta?'block':'none';
+  if(esTarjeta){
+    const t=getTarjeta(document.getElementById('pbm-tarjeta').value);
+    if(t) document.getElementById('pbm-currency').value=t.currency||'PEN';
+    const teaInput=document.getElementById('pbm-tea');
+    if(teaInput&&document.getElementById('pbm-con-interes').checked&&!teaInput.value&&t){
+      const tea=teaTC(t,document.getElementById('pbm-currency').value);
+      if(tea) teaInput.value=tea;
+    }
+  }
+  // Cuotas: solo tiene sentido si el destino es una tarjeta — si se cambia a
+  // cuenta (o a ingreso), se oculta y se desmarca para no guardar basura.
+  document.getElementById('pbm-cuota-wrap').style.display=esTarjeta?'block':'none';
+  if(!esTarjeta){
+    document.getElementById('pbm-es-cuota').checked=false;
+    onPbmEsCuotaChange();
+  }
+  refrescarDescPFPend();
+}
+// ── Pendiente bancario (app) → ✏ Editar: ¿es compra a cuotas? ──
+function onPbmEsCuotaChange(){
+  const checked=document.getElementById('pbm-es-cuota').checked;
+  document.getElementById('pbm-cuotas-detalle-wrap').style.display=checked?'block':'none';
+  if(!checked){
+    document.getElementById('pbm-num-cuotas').value='';
+    document.getElementById('pbm-con-interes').checked=false;
+    document.getElementById('pbm-tea').value='';
+    document.getElementById('pbm-tea-wrap').style.display='none';
+  }
+}
+function onPbmConInteresChange(){
+  const checked=document.getElementById('pbm-con-interes').checked;
+  document.getElementById('pbm-tea-wrap').style.display=checked?'block':'none';
+  if(checked){
+    const teaInput=document.getElementById('pbm-tea');
+    if(!teaInput.value){
+      const t=getTarjeta(document.getElementById('pbm-tarjeta').value);
+      const tea=teaTC(t,document.getElementById('pbm-currency').value);
+      if(tea) teaInput.value=tea;
+    }
+  }
+}
+// ➖ en el modal de editar pendiente: gastos e ingresos (no aplica a "ahorro",
+// que no existe como tipo en pendientes bancarios); depende de la moneda elegida.
+function refrescarDescPFPend(reset){
+  const cur=document.getElementById('pbm-currency'); if(!cur) return;
+  refrescarDescPF('pbm-descpf','pbm-descpf-wrap',cur.value,true,reset===true);
+}
+function confirmarAprobarPendiente(){
+  const p=pendientesBanco.find(x=>x.id===aprobarPendienteId);
+  if(!p) return;
+  const desc=document.getElementById('pbm-desc').value.trim();
+  const tipoMov=document.getElementById('pbm-tipo-mov').value;
+  const metodo=document.getElementById('pbm-metodo').value;
+  const monto=parseFloat(document.getElementById('pbm-monto').value);
+  const currency=document.getElementById('pbm-currency').value;
+  const fecha=document.getElementById('pbm-fecha').value;
+  const cat=_leerCatPendiente('pbm-cat');
+  const hora=document.getElementById('pbm-hora').value||'';
+  const nota=(document.getElementById('pbm-nota').value||'').trim();
+  if(!desc){ alert('Ingresa una descripción.'); return; }
+  if(isNaN(monto)||monto<=0){ alert('Ingresa un monto válido.'); return; }
+  if(!fecha){ alert('Ingresa una fecha.'); return; }
+  if(cat===null){ alert('Elige una categoría (o «Sin categoría») antes de registrar.'); return; }
+  let destino;
+  if(metodo==='cuenta'){
+    const cuenta=document.getElementById('pbm-cuenta').value;
+    if(!cuenta){ alert('Selecciona una cuenta.'); return; }
+    destino={tipo:'cuenta', id:cuenta};
+  } else {
+    const tarjetaId=document.getElementById('pbm-tarjeta').value;
+    if(!tarjetaId){ alert('Selecciona una tarjeta.'); return; }
+    destino={tipo:'tarjeta', id:tarjetaId};
+  }
+  let cuotas=null;
+  if(destino.tipo==='tarjeta' && document.getElementById('pbm-es-cuota').checked){
+    const numCuotas=parseInt(document.getElementById('pbm-num-cuotas').value)||0;
+    const conInteres=document.getElementById('pbm-con-interes').checked;
+    const tea=conInteres?(parseFloat(document.getElementById('pbm-tea').value)||0):0;
+    if(numCuotas<2){ alert('El número de cuotas debe ser 2 o más.'); return; }
+    if(conInteres&&tea<=0){ alert('Ingresa la TEA del banco (debe ser mayor a 0).'); return; }
+    cuotas={numCuotas, conInteres, tea};
+  }
+  if(_registrarDesdePendiente(p, {desc, tipoMov, destino, monto, currency, fecha, cat, hora, descSelId:'pbm-descpf', nota, cuotas})){
+    cerrarAprobarPendienteModal();
+  }
+}
+// ── 🚫 Correos ignorados: el bot no crea el pendiente ni avisa por Telegram si coincide remitente + asunto ──
+function claveAsuntoCorreo(a){ return String(a||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[0-9]+/g,' ').replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim().slice(0,100); }
+function emailDeRemitente(r){ const t=String(r||'').trim(); const m=t.match(/<([^>]+)>/); return (m?m[1]:t).trim().toLowerCase().slice(0,120); }
+function ignorarCorreoPendiente(id){
+  const p=pendientesBanco.find(x=>x.id===id); if(!p) return;
+  const asunto=p.asunto||p.descripcion||''; const clave=claveAsuntoCorreo(asunto);
+  if(!clave){ alert('Este aviso no trae un asunto para reconocerlo. Usa Eliminar.'); return; }
+  const rem=emailDeRemitente(p.remitente);
+  if(!confirm('¿Ignorar los correos'+(rem?' de '+rem:'')+' con asunto "'+String(asunto).slice(0,70)+'"?\n\nYa no te llegarán a Aprobaciones ni al bot. Puedes revertirlo en "🚫 Correos ignorados".')) return;
+  if(!Array.isArray(state.correosIgnorados)) state.correosIgnorados=[];
+  if(!state.correosIgnorados.some(x=>x.clave===clave&&(x.remitente||'')===rem)) state.correosIgnorados.push({id:'ign-'+Date.now(),remitente:rem,clave,asunto:String(asunto).slice(0,100),ts:Date.now()});
+  saveState();
+  quitarPendientesBanco([id],'eliminado');
+  toast('🚫 Ignorado — no volverá a aparecer');
+}
+function abrirCorreosIgnoradosModal(){ ignRender(); document.getElementById('ign-overlay').classList.add('open'); }
+function cerrarCorreosIgnoradosModal(){ document.getElementById('ign-overlay').classList.remove('open'); }
+function ignRender(){
+  const cont=document.getElementById('ign-list'); const L=state.correosIgnorados||[];
+  if(!L.length){ cont.innerHTML='<div class="dash-empty" style="margin:0">No tienes correos ignorados. Usa el botón 🚫 Ignorar en un aviso de Aprobaciones.</div>'; return; }
+  cont.innerHTML=L.map(x=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:9px 12px"><div style="min-width:0;font-size:12px"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">"${escapeHtml(x.asunto||x.clave)}"</div><div style="font-size:11px;color:var(--text3)">${escapeHtml(x.remitente||'cualquier remitente')}</div></div><button class="config-action-btn neutral" style="font-size:10px;white-space:nowrap" onclick="ignQuitar('${x.id}')">✅ Volver a recibir</button></div>`).join('');
+}
+function ignQuitar(id){ state.correosIgnorados=(state.correosIgnorados||[]).filter(x=>x.id!==id); saveState(); ignRender(); toast('✅ Volverás a recibir esos correos'); }
+// ── 🤖 Registro automático de consumos de tarjeta (ver autoRegistrarConsumoTarjetaDesdeCorreo_ en el bot) ──
+function abrirAutoTarjetaModal(){
+  const a=state.autoRegistroTarjeta||{activo:false,montoTope:100};
+  document.getElementById('atc-activo').checked=!!a.activo;
+  document.getElementById('atc-monto').value=a.montoTope||100;
+  document.getElementById('atc-overlay').classList.add('open');
+}
+function cerrarAutoTarjetaModal(){ document.getElementById('atc-overlay').classList.remove('open'); }
+function guardarAutoTarjeta(){
+  const activo=document.getElementById('atc-activo').checked;
+  let montoTope=parseFloat(document.getElementById('atc-monto').value);
+  if(!(montoTope>0)){ alert('Pon un monto tope válido (mayor a 0).'); return; }
+  montoTope=Math.round(montoTope*100)/100;
+  const antes=state.autoRegistroTarjeta;
+  state.autoRegistroTarjeta={activo,montoTope};
+  logActividad('auto_registro_tarjeta_editado', `Registro automático de tarjeta: ${activo?'activado':'desactivado'}, tope S/ y $ ${montoTope}`, {snapshotAntes:antes});
+  saveState();
+  cerrarAutoTarjetaModal();
+  toast(activo?'✅ Registro automático activado':'✅ Guardado (registro automático desactivado)');
+}
+// ── 📬 Correos importantes (no bancarios, ej. boleta de pago) ──────────────
+// La lista vive en state.correosImportantes (se sincroniza como cualquier otra
+// sección, en users/{uid}/secciones/correosImportantes). El bot la entrega al
+// Apps Script de Gmail (CorreoBanco.gs) en cada revisión de 10 min, así que
+// editarla aquí NO requiere volver a pegar el script. null = nunca guardada
+// (el script usa su lista interna, que trae la boleta de pago).
+const CI_DEFAULT=[{id:'ci-boleta',nombre:'Boleta de pago',remitente:'boletasyangoperu@gmail.com',asuntoIncluye:'boleta',adjuntos:true,emoji:'🧾',activo:true}];
+let _ciEdit=[];
+function abrirCorreosImportantesModal(){
+  const base=Array.isArray(state.correosImportantes)?state.correosImportantes:CI_DEFAULT;
+  _ciEdit=base.map(x=>({...x}));
+  ciRender();
+  document.getElementById('ci-overlay').classList.add('open');
+}
+function cerrarCorreosImportantesModal(){ document.getElementById('ci-overlay').classList.remove('open'); }
+function ciLeerDOM(){
+  document.querySelectorAll('#ci-list [data-ci]').forEach(card=>{
+    const i=+card.dataset.ci; const it=_ciEdit[i]; if(!it) return;
+    it.nombre=card.querySelector('.ci-nombre').value;
+    it.remitente=card.querySelector('.ci-remitente').value;
+    it.asuntoIncluye=card.querySelector('.ci-asunto').value;
+    it.emoji=card.querySelector('.ci-emoji').value;
+    it.adjuntos=card.querySelector('.ci-adj').checked;
+    it.activo=card.querySelector('.ci-activo').checked;
+  });
+}
+function ciRender(){
+  const cont=document.getElementById('ci-list');
+  if(!_ciEdit.length){ cont.innerHTML='<div class="dash-empty" style="margin:0">No hay correos importantes. Agrega uno con el botón de abajo.</div>'; return; }
+  const inp='style="width:100%;font-size:12px;padding:7px 9px;background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text)"';
+  cont.innerHTML=_ciEdit.map((it,i)=>`
+    <div data-ci="${i}" style="background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:10px 12px">
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input class="ci-emoji" ${inp.replace('width:100%','width:46px;text-align:center')} maxlength="4" value="${escapeHtml(it.emoji||'📌')}" title="Ícono del aviso">
+        <input class="ci-nombre" ${inp} placeholder="Nombre (ej. Boleta de pago)" maxlength="60" value="${escapeHtml(it.nombre||'')}">
+      </div>
+      <input class="ci-remitente" ${inp} placeholder="Correo del remitente (ej. rrhh@empresa.com)" maxlength="120" value="${escapeHtml(it.remitente||'')}" style="margin-bottom:8px;width:100%;font-size:12px;padding:7px 9px;background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text)">
+      <input class="ci-asunto" placeholder="Asunto contiene… (opcional; coma = varias)" maxlength="120" value="${escapeHtml(it.asuntoIncluye||'')}" style="margin:8px 0;width:100%;font-size:12px;padding:7px 9px;background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px"><input type="checkbox" class="ci-adj" style="width:auto;margin:0" ${it.adjuntos?'checked':''}> Reenviar archivos adjuntos</label>
+        <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px"><input type="checkbox" class="ci-activo" style="width:auto;margin:0" ${it.activo!==false?'checked':''}> Activo</label>
+        <button class="config-action-btn danger" style="font-size:10px" onclick="ciEliminar(${i})">🗑 Quitar</button>
+      </div>
+    </div>`).join('');
+}
+function ciAgregar(){ ciLeerDOM(); _ciEdit.push({id:'ci-'+Date.now(),nombre:'',remitente:'',asuntoIncluye:'',adjuntos:true,emoji:'📌',activo:true}); ciRender(); }
+function ciEliminar(i){ ciLeerDOM(); _ciEdit.splice(i,1); ciRender(); }
+function guardarCorreosImportantes(){
+  ciLeerDOM();
+  const limpio=[];
+  for(const it of _ciEdit){
+    const remitente=(it.remitente||'').trim().toLowerCase();
+    const nombre=(it.nombre||'').trim();
+    if(!remitente && !nombre) continue; // fila vacía: se ignora
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(remitente)){ alert('Revisa el correo del remitente de "'+(nombre||'sin nombre')+'": debe ser una dirección válida (ej. rrhh@empresa.com).'); return; }
+    if(!nombre){ alert('Ponle un nombre a '+remitente+' (es lo que verás en el aviso de Telegram).'); return; }
+    limpio.push({id:it.id||('ci-'+Date.now()+limpio.length), nombre:nombre.slice(0,60), remitente:remitente.slice(0,120), asuntoIncluye:(it.asuntoIncluye||'').trim().slice(0,120), adjuntos:!!it.adjuntos, emoji:((it.emoji||'').trim()||'📌').slice(0,8), activo:it.activo!==false});
+  }
+  const antes=state.correosImportantes;
+  state.correosImportantes=limpio;
+  logActividad('correos_importantes_editado', `Correos importantes actualizados (${limpio.length} regla${limpio.length===1?'':'s'})`, {snapshotAntes:antes===undefined?null:antes});
+  saveState();
+  cerrarCorreosImportantesModal();
+  toast('✅ Guardado — el script lo toma en su próxima revisión (máx. 10 min)');
+}
+// URL del Worker de Nathy que avisa al bot de Telegram para limpiar/editar su
+// mensaje al aprobar/eliminar un pendiente (ver avisarPendienteDesdeApp en el
+// bot). TODO: cuando el bot propio de Nathy esté desplegado, cambiar esta URL
+// a SU Worker — mientras tanto esto no hace nada (ningún pendiente va a traer
+// tgMessageId porque el bot que los crea con Telegram aún no existe).
+const AVISO_PENDIENTE_URL = 'https://dbfinance-bot.miguelo996600860.workers.dev/aviso';
+async function avisarBotPendientes(ids, accion){
+  try{
+    const set=new Set(ids||[]);
+    const conMsg=pendientesBanco.filter(p=>set.has(p.id) && p.tgMessageId).map(p=>p.id);
+    if(!conMsg.length) return;
+    const user=firebase.auth().currentUser; if(!user) return;
+    const idToken=await user.getIdToken();
+    const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),6000);
+    try{
+      for(let i=0;i<conMsg.length;i+=20){ // el bot atiende hasta 20 por llamada (límite de subrequests del Worker)
+        await fetch(AVISO_PENDIENTE_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({ids:conMsg.slice(i,i+20),accion}),signal:ctrl.signal});
+      }
+    } finally { clearTimeout(t); }
+  }catch(e){ console.warn('No se pudo avisar al bot de Telegram:', e); }
+}
+// Quita pendientes: primero avisa al bot (para limpiar su chat) y luego borra
+// los documentos. Los saca de la lista local al instante para que no se
+// puedan tocar dos veces mientras tanto.
+function quitarPendientesBanco(ids, accion){
+  const lista=(ids||[]).slice();
+  const avisar=avisarBotPendientes(lista, accion);
+  const set=new Set(lista);
+  pendientesBanco=pendientesBanco.filter(x=>!set.has(x.id));
+  updateAprobacionesBadge();
+  const pageEl=document.getElementById('page-aprobaciones');
+  if(pageEl && pageEl.classList.contains('active')) renderAprobacionesBanco();
+  return avisar.then(()=>Promise.all(lista.map(id=>DOC_REF.collection('pendientesBanco').doc(id).delete().catch(e=>console.warn('No se pudo borrar el pendiente:', e))))).catch(e=>console.warn('No se pudieron borrar los pendientes:', e));
+}
+// Repone un pendiente borrado (usado por "Deshacer" en el registro de actividad).
+function _restaurarPendienteBanco(snapshot){
+  if(!snapshot) return;
+  if(!pendientesBanco.some(x=>x.id===snapshot.id)) pendientesBanco.unshift(snapshot);
+  try{ updateAprobacionesBadge(); }catch(e){}
+  try{ const pageEl=document.getElementById('page-aprobaciones'); if(pageEl&&pageEl.classList.contains('active')) renderAprobacionesBanco(); }catch(e){}
+  try{ if(DOC_REF) DOC_REF.collection('pendientesBanco').doc(snapshot.id).set(snapshot).catch(e=>console.warn('No se pudo restaurar el pendiente en la base:', e)); }catch(e){ console.warn('No se pudo restaurar el pendiente en la base:', e); }
+}
+function eliminarPendiente(id){
+  const p=pendientesBanco.find(x=>x.id===id);
+  if(!p) return;
+  const quien = p.descripcion || (p.noReconocido?('correo sin reconocer de '+(p.banco||'?')):'este movimiento');
+  if(!confirm(`¿Eliminar "${quien}"? No se va a registrar ningún movimiento (útil si ya lo cargaste a mano, si no corresponde a un gasto real, o si el correo no trae nada usable).`)) return;
+  quitarPendientesBanco([id],'eliminado');
+  logActividad('pendiente_banco_eliminado', `Descartado de Aprobaciones: ${quien}`, {pSnapshot:{...p}});
+}
+// Borra TODOS los pendientes de una sola vez (útil tras un mal arranque del
+// Apps Script que procesó correos viejos de golpe) — nunca toca movimientos
+// reales, solo la cola de "🔔 Aprobaciones". Firestore permite máx. 500
+// operaciones por batch, así que se agrupan en lotes de 450 por seguridad.
+function vaciarTodosPendientes(){
+  if(!pendientesBanco.length) return;
+  if(!confirm(`¿Eliminar los ${pendientesBanco.length} pendientes de "🔔 Aprobaciones"? No se va a registrar ningún movimiento por ninguno de ellos — es solo para vaciar la lista.`)) return;
+  if(!DOC_REF){ alert('No se pudo conectar con la base de datos — intenta de nuevo en un momento.'); return; }
+  const coleccion = DOC_REF.collection('pendientesBanco');
+  const ids = pendientesBanco.map(p=>p.id);
+  const snapshotTodos=pendientesBanco.map(p=>({...p}));
+  avisarBotPendientes(ids,'eliminado')
+  .then(()=>_commitEnChunks(ids, (batch, id)=>batch.delete(coleccion.doc(id))))
+  .then(()=>{ logActividad('pendiente_banco_vaciado', `Se vació "Aprobaciones" (${snapshotTodos.length} pendiente${snapshotTodos.length===1?'':'s'})`, {pendientesSnapshot:snapshotTodos}); toast(`✅ ${ids.length} pendiente(s) eliminado(s)`); })
+  .catch(e=>{ console.warn('Error al vaciar pendientes:', e); alert('Hubo un error al vaciar los pendientes — revisa la consola o intenta de nuevo.'); });
 }
 
 // ══════════════════════════════════════════════════════
