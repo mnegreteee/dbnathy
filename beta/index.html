@@ -3475,17 +3475,16 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 <!-- Consumos/transferencias detectados automáticamente desde los correos del
      banco (ver bankEmailWebhook en el bot) llegan aquí como "pendientes" —
      nunca se registran solos, porque puede que ya se hayan cargado a mano
-     o que sean un movimiento entre cuentas propias que no es un gasto real.
-     Nota: a diferencia de la app de Miguel, esta primera versión no incluye
-     todavía "📬 Correos importantes" ni "🤖 Registro automático" (se pueden
-     agregar después si hacen falta). -->
+     o que sean un movimiento entre cuentas propias que no es un gasto real. -->
 <div class="page" id="page-aprobaciones">
 <div class="container">
 
   <div class="section-header" style="margin-bottom:16px;display:flex;align-items:center;gap:8px">
     <div class="section-title" style="flex-shrink:0">🔔 Aprobaciones</div>
     <div style="display:flex;gap:6px;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;flex:1;min-width:0">
+      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirCorreosImportantesModal()">📬 Correos importantes</button>
       <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirCorreosIgnoradosModal()">🚫 Correos ignorados</button>
+      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirAutoTarjetaModal()">🤖 Registro automático</button>
       <button id="btn-vaciar-pendientes" class="config-action-btn danger" style="font-size:10px;display:none;flex-shrink:0" onclick="vaciarTodosPendientes()">🗑 Vaciar todos</button>
     </div>
   </div>
@@ -3608,6 +3607,30 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
     <div class="modal-title"><span>🚫 Correos ignorados</span><button class="modal-close" onclick="cerrarCorreosIgnoradosModal()">✕</button></div>
     <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.5">Los correos que coinciden con esta lista ya no llegan a Aprobaciones ni te avisa el bot por Telegram. Quita uno para volver a recibirlo.</div>
     <div id="ign-list" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="ci-overlay" onclick="if(event.target===this)cerrarCorreosImportantesModal()">
+  <div class="modal" style="width:560px;max-width:96vw;max-height:90vh;overflow:auto">
+    <div class="modal-title"><span>📬 Correos importantes</span><button class="modal-close" onclick="cerrarCorreosImportantesModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px;line-height:1.5">Correos que NO son del banco (ej. tu boleta de pago). Cuando llegue uno que coincida, el bot te avisa por Telegram y, si lo activas, te reenvía los archivos adjuntos. El script de Gmail lee esta lista solo, en su revisión de cada 10 minutos — no hace falta tocar el script. Los cambios se aplican en la siguiente revisión.</div>
+    <div id="ci-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:10px"></div>
+    <button class="config-action-btn neutral" style="font-size:11px" onclick="ciAgregar()">+ Agregar correo</button>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn" onclick="cerrarCorreosImportantesModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarCorreosImportantes()">Guardar</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="atc-overlay" onclick="if(event.target===this)cerrarAutoTarjetaModal()">
+  <div class="modal" style="width:440px;max-width:96vw">
+    <div class="modal-title"><span>🤖 Registro automático de tarjeta</span><button class="modal-close" onclick="cerrarAutoTarjetaModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.5">Cuando llega un correo del banco de un consumo de <b>tarjeta</b>, si se detecta sin ambigüedad a qué tarjeta va, no hay otro consumo igual ya registrado, el monto no supera el tope de abajo, y tu historial tiene una categoría clara para ese comercio (la más frecuente), el bot lo registra solo — sin pasar por 🔔 Aprobaciones — y te avisa por Telegram con botones para cambiar la categoría, editar, agregar ubicación o deshacer. Si algo de esto no se cumple, sigue cayendo a Aprobaciones como siempre.</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer"><input type="checkbox" id="atc-activo" style="width:auto">Activar registro automático</label>
+    <div class="field"><label>Monto tope <small>(en soles y en dólares — por encima, siempre va a Aprobaciones)</small></label><input id="atc-monto" type="number" step="1" min="1" placeholder="100"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="cerrarAutoTarjetaModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarAutoTarjeta()">Guardar</button>
+    </div>
   </div>
 </div>
 
@@ -5953,6 +5976,18 @@ function eliminarActividad(logId){
         if(snap.cuentaColor){ if(!state.cuentaColors) state.cuentaColors={}; state.cuentaColors[nombre]=snap.cuentaColor; }
         if(snap.banco){ if(!state.bancoDeCuenta) state.bancoDeCuenta={}; state.bancoDeCuenta[nombre]=snap.banco; }
       }
+    } else if(entry.tipo==='correos_importantes_editado'){
+      if(ref.snapshotAntes===null) delete state.correosImportantes; else state.correosImportantes=ref.snapshotAntes;
+    } else if(entry.tipo==='pendiente_banco_aprobado'){
+      // Deshace lo que se creó al aprobar (movimiento, consumo de tarjeta o
+      // grupo de cuotas — _revertirMovOConsumo ya sabe distinguir los 3 por
+      // las claves presentes en ref) y repone el pendiente en Aprobaciones.
+      _revertirMovOConsumo(ref);
+      if(ref.pSnapshot) _restaurarPendienteBanco(ref.pSnapshot);
+    } else if(entry.tipo==='pendiente_banco_eliminado'){
+      if(ref.pSnapshot) _restaurarPendienteBanco(ref.pSnapshot);
+    } else if(entry.tipo==='pendiente_banco_vaciado'){
+      if(Array.isArray(ref.pendientesSnapshot)) ref.pendientesSnapshot.forEach(p=>_restaurarPendienteBanco(p));
     } else if(entry.tipo==='cuenta_suma_interes'){
       if(!state.sumaInteresA) state.sumaInteresA={};
       if(ref.destinoAntes) state.sumaInteresA[ref.cuentaKey]=ref.destinoAntes; else delete state.sumaInteresA[ref.cuentaKey];
@@ -7201,6 +7236,7 @@ function migrateState(){
   if(!state.cuentaColors)     state.cuentaColors={};
   if(!state.bancoDeCuenta)    state.bancoDeCuenta={};
   if(!Array.isArray(state.pagosFrecuentes)) state.pagosFrecuentes=[];
+  if(state.correosImportantes===undefined) state.correosImportantes=null; // null = nunca configurada (el script de Gmail usa su lista interna)
   if(!Array.isArray(state.metasAhorro)) state.metasAhorro=[];
   if(!state.customCategorias) state.customCategorias={};
   if(!state.servicios)        state.servicios={};
@@ -37503,6 +37539,91 @@ function ignRender(){
   cont.innerHTML=L.map(x=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:9px 12px"><div style="min-width:0;font-size:12px"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">"${escapeHtml(x.asunto||x.clave)}"</div><div style="font-size:11px;color:var(--text3)">${escapeHtml(x.remitente||'cualquier remitente')}</div></div><button class="config-action-btn neutral" style="font-size:10px;white-space:nowrap" onclick="ignQuitar('${x.id}')">✅ Volver a recibir</button></div>`).join('');
 }
 function ignQuitar(id){ state.correosIgnorados=(state.correosIgnorados||[]).filter(x=>x.id!==id); saveState(); ignRender(); toast('✅ Volverás a recibir esos correos'); }
+// ── 🤖 Registro automático de consumos de tarjeta (ver autoRegistrarConsumoTarjetaDesdeCorreo_ en el bot) ──
+function abrirAutoTarjetaModal(){
+  const a=state.autoRegistroTarjeta||{activo:false,montoTope:100};
+  document.getElementById('atc-activo').checked=!!a.activo;
+  document.getElementById('atc-monto').value=a.montoTope||100;
+  document.getElementById('atc-overlay').classList.add('open');
+}
+function cerrarAutoTarjetaModal(){ document.getElementById('atc-overlay').classList.remove('open'); }
+function guardarAutoTarjeta(){
+  const activo=document.getElementById('atc-activo').checked;
+  let montoTope=parseFloat(document.getElementById('atc-monto').value);
+  if(!(montoTope>0)){ alert('Pon un monto tope válido (mayor a 0).'); return; }
+  montoTope=Math.round(montoTope*100)/100;
+  const antes=state.autoRegistroTarjeta;
+  state.autoRegistroTarjeta={activo,montoTope};
+  logActividad('auto_registro_tarjeta_editado', `Registro automático de tarjeta: ${activo?'activado':'desactivado'}, tope S/ y $ ${montoTope}`, {snapshotAntes:antes});
+  saveState();
+  cerrarAutoTarjetaModal();
+  toast(activo?'✅ Registro automático activado':'✅ Guardado (registro automático desactivado)');
+}
+// ── 📬 Correos importantes (no bancarios, ej. boleta de pago) ──────────────
+// La lista vive en state.correosImportantes (se sincroniza como cualquier otra
+// sección, en users/{uid}/secciones/correosImportantes). El bot la entrega al
+// Apps Script de Gmail (CorreoBanco.gs) en cada revisión de 10 min, así que
+// editarla aquí NO requiere volver a pegar el script. null = nunca guardada
+// (el script usa su lista interna, que trae la boleta de pago).
+const CI_DEFAULT=[{id:'ci-boleta',nombre:'Boleta de pago',remitente:'boletasyangoperu@gmail.com',asuntoIncluye:'boleta',adjuntos:true,emoji:'🧾',activo:true}];
+let _ciEdit=[];
+function abrirCorreosImportantesModal(){
+  const base=Array.isArray(state.correosImportantes)?state.correosImportantes:CI_DEFAULT;
+  _ciEdit=base.map(x=>({...x}));
+  ciRender();
+  document.getElementById('ci-overlay').classList.add('open');
+}
+function cerrarCorreosImportantesModal(){ document.getElementById('ci-overlay').classList.remove('open'); }
+function ciLeerDOM(){
+  document.querySelectorAll('#ci-list [data-ci]').forEach(card=>{
+    const i=+card.dataset.ci; const it=_ciEdit[i]; if(!it) return;
+    it.nombre=card.querySelector('.ci-nombre').value;
+    it.remitente=card.querySelector('.ci-remitente').value;
+    it.asuntoIncluye=card.querySelector('.ci-asunto').value;
+    it.emoji=card.querySelector('.ci-emoji').value;
+    it.adjuntos=card.querySelector('.ci-adj').checked;
+    it.activo=card.querySelector('.ci-activo').checked;
+  });
+}
+function ciRender(){
+  const cont=document.getElementById('ci-list');
+  if(!_ciEdit.length){ cont.innerHTML='<div class="dash-empty" style="margin:0">No hay correos importantes. Agrega uno con el botón de abajo.</div>'; return; }
+  const inp='style="width:100%;font-size:12px;padding:7px 9px;background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text)"';
+  cont.innerHTML=_ciEdit.map((it,i)=>`
+    <div data-ci="${i}" style="background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:10px 12px">
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input class="ci-emoji" ${inp.replace('width:100%','width:46px;text-align:center')} maxlength="4" value="${escapeHtml(it.emoji||'📌')}" title="Ícono del aviso">
+        <input class="ci-nombre" ${inp} placeholder="Nombre (ej. Boleta de pago)" maxlength="60" value="${escapeHtml(it.nombre||'')}">
+      </div>
+      <input class="ci-remitente" ${inp} placeholder="Correo del remitente (ej. rrhh@empresa.com)" maxlength="120" value="${escapeHtml(it.remitente||'')}" style="margin-bottom:8px;width:100%;font-size:12px;padding:7px 9px;background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text)">
+      <input class="ci-asunto" placeholder="Asunto contiene… (opcional; coma = varias)" maxlength="120" value="${escapeHtml(it.asuntoIncluye||'')}" style="margin:8px 0;width:100%;font-size:12px;padding:7px 9px;background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px"><input type="checkbox" class="ci-adj" style="width:auto;margin:0" ${it.adjuntos?'checked':''}> Reenviar archivos adjuntos</label>
+        <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px"><input type="checkbox" class="ci-activo" style="width:auto;margin:0" ${it.activo!==false?'checked':''}> Activo</label>
+        <button class="config-action-btn danger" style="font-size:10px" onclick="ciEliminar(${i})">🗑 Quitar</button>
+      </div>
+    </div>`).join('');
+}
+function ciAgregar(){ ciLeerDOM(); _ciEdit.push({id:'ci-'+Date.now(),nombre:'',remitente:'',asuntoIncluye:'',adjuntos:true,emoji:'📌',activo:true}); ciRender(); }
+function ciEliminar(i){ ciLeerDOM(); _ciEdit.splice(i,1); ciRender(); }
+function guardarCorreosImportantes(){
+  ciLeerDOM();
+  const limpio=[];
+  for(const it of _ciEdit){
+    const remitente=(it.remitente||'').trim().toLowerCase();
+    const nombre=(it.nombre||'').trim();
+    if(!remitente && !nombre) continue; // fila vacía: se ignora
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(remitente)){ alert('Revisa el correo del remitente de "'+(nombre||'sin nombre')+'": debe ser una dirección válida (ej. rrhh@empresa.com).'); return; }
+    if(!nombre){ alert('Ponle un nombre a '+remitente+' (es lo que verás en el aviso de Telegram).'); return; }
+    limpio.push({id:it.id||('ci-'+Date.now()+limpio.length), nombre:nombre.slice(0,60), remitente:remitente.slice(0,120), asuntoIncluye:(it.asuntoIncluye||'').trim().slice(0,120), adjuntos:!!it.adjuntos, emoji:((it.emoji||'').trim()||'📌').slice(0,8), activo:it.activo!==false});
+  }
+  const antes=state.correosImportantes;
+  state.correosImportantes=limpio;
+  logActividad('correos_importantes_editado', `Correos importantes actualizados (${limpio.length} regla${limpio.length===1?'':'s'})`, {snapshotAntes:antes===undefined?null:antes});
+  saveState();
+  cerrarCorreosImportantesModal();
+  toast('✅ Guardado — el script lo toma en su próxima revisión (máx. 10 min)');
+}
 // URL del Worker de Nathy que avisa al bot de Telegram para limpiar/editar su
 // mensaje al aprobar/eliminar un pendiente (ver avisarPendienteDesdeApp en el
 // bot). TODO: cuando el bot propio de Nathy esté desplegado, cambiar esta URL
@@ -37536,6 +37657,14 @@ function quitarPendientesBanco(ids, accion){
   const pageEl=document.getElementById('page-aprobaciones');
   if(pageEl && pageEl.classList.contains('active')) renderAprobacionesBanco();
   return avisar.then(()=>Promise.all(lista.map(id=>DOC_REF.collection('pendientesBanco').doc(id).delete().catch(e=>console.warn('No se pudo borrar el pendiente:', e))))).catch(e=>console.warn('No se pudieron borrar los pendientes:', e));
+}
+// Repone un pendiente borrado (usado por "Deshacer" en el registro de actividad).
+function _restaurarPendienteBanco(snapshot){
+  if(!snapshot) return;
+  if(!pendientesBanco.some(x=>x.id===snapshot.id)) pendientesBanco.unshift(snapshot);
+  try{ updateAprobacionesBadge(); }catch(e){}
+  try{ const pageEl=document.getElementById('page-aprobaciones'); if(pageEl&&pageEl.classList.contains('active')) renderAprobacionesBanco(); }catch(e){}
+  try{ if(DOC_REF) DOC_REF.collection('pendientesBanco').doc(snapshot.id).set(snapshot).catch(e=>console.warn('No se pudo restaurar el pendiente en la base:', e)); }catch(e){ console.warn('No se pudo restaurar el pendiente en la base:', e); }
 }
 function eliminarPendiente(id){
   const p=pendientesBanco.find(x=>x.id===id);
