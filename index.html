@@ -5189,9 +5189,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.19';
-const APP_VERSION_DATE = '18/12/26 - 23:00'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🏦 Aprobaciones: nuevo "Mis bancos" (agrega remitentes sin parser propio) y "🧠 Enseñar" en los correos no reconocidos (para que el bot deje de adivinar).';
+const APP_VERSION = 'v1.183.20';
+const APP_VERSION_DATE = '19/12/26 - 12:15'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🔔 Aprobaciones: nuevo botón "Por banco" — elige, para cada banco, si quieres aprobaciones de tarjeta de crédito y/o de débito/transferencias (incluye Yape/Plin).';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -35077,6 +35077,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.20",
+  "fecha": "19/12/26",
+  "cambios": [
+   "🔔 Aprobaciones → nuevo botón \"Por banco\": para cada banco (BBVA, BCP, Interbank, Falabella, Pibank) eliges si quieres que te lleguen aprobaciones de consumos con tarjeta de crédito y/o de débito/transferencias entre cuentas (esto último incluye Yape y Plin). Lo que no marques se ignora del todo — no se crea pendiente ni se avisa por Telegram. Los correos que no se logran identificar bien siguen llegando siempre, por si fueran tarjeta de crédito. Por defecto, en cada banco: crédito sí, débito/transferencias no."
+  ]
+ },
  {
   "v": "v1.183.19",
   "fecha": "18/12/26",
