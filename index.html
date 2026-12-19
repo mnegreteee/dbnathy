@@ -3486,7 +3486,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
       <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirMisBancosModal()">🏦 Mis bancos</button>
       <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirCorreosIgnoradosModal()">🚫 Correos ignorados</button>
       <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirAutoTarjetaModal()">🤖 Registro automático</button>
-      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirDebitoTransfModal()">🏦 Débito/transferencias</button>
+      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirAprobacionesPorBancoModal()">🔔 Por banco</button>
       <button id="btn-vaciar-pendientes" class="config-action-btn danger" style="font-size:10px;display:none;flex-shrink:0" onclick="vaciarTodosPendientes()">🗑 Vaciar todos</button>
     </div>
   </div>
@@ -3676,14 +3676,14 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
     </div>
   </div>
 </div>
-<div class="modal-overlay" id="dta-overlay" onclick="if(event.target===this)cerrarDebitoTransfModal()">
-  <div class="modal" style="width:440px;max-width:96vw">
-    <div class="modal-title"><span>🏦 Débito/transferencias en Aprobaciones</span><button class="modal-close" onclick="cerrarDebitoTransfModal()">✕</button></div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.5">Por defecto, los correos del banco de un consumo con tarjeta de <b>débito</b> o de una <b>transferencia entre tus cuentas</b> se ignoran del todo (no llegan al bot ni aquí a Aprobaciones) — solo llegan los de tarjeta de crédito y los que no se logran identificar bien. Actívalo si prefieres que esos también lleguen a Aprobaciones, igual que antes.</div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="dta-incluir" style="width:auto">Sí, mándame también los de débito/transferencias</label>
+<div class="modal-overlay" id="apb-overlay" onclick="if(event.target===this)cerrarAprobacionesPorBancoModal()">
+  <div class="modal" style="width:480px;max-width:96vw">
+    <div class="modal-title"><span>🔔 Aprobaciones por banco</span><button class="modal-close" onclick="cerrarAprobacionesPorBancoModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.5">Para cada banco, elige si quieres que te lleguen aprobaciones (al bot y aquí) de consumos con <b>tarjeta de crédito</b> y/o de <b>débito/transferencias entre cuentas</b> (esto último incluye Yape y Plin). Lo que NO marques se ignora del todo — no se crea ni se avisa nada. Los correos que no se logran identificar bien siempre siguen llegando, porque podrían ser tarjeta de crédito.</div>
+    <div id="apb-list"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" onclick="cerrarDebitoTransfModal()">Cancelar</button>
-      <button class="btn btn-primary" onclick="guardarDebitoTransf()">Guardar</button>
+      <button class="btn" onclick="cerrarAprobacionesPorBancoModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarAprobacionesPorBanco()">Guardar</button>
     </div>
   </div>
 </div>
@@ -37552,22 +37552,40 @@ function guardarAutoTarjeta(){
   cerrarAutoTarjetaModal();
   toast(activo?'✅ Registro automático activado':'✅ Guardado (registro automático desactivado)');
 }
-// ── 🏦 Incluir débito/transferencias en Aprobaciones (ver leerAjusteDebitoTransf_ en el bot) ──
-// Por defecto (sección nunca guardada) incluir:false — se ignoran del todo.
-function abrirDebitoTransfModal(){
-  const a=state.aprobacionesDebitoTransf||{incluir:false};
-  document.getElementById('dta-incluir').checked=!!a.incluir;
-  document.getElementById('dta-overlay').classList.add('open');
+// ── 🔔 Aprobaciones por banco (ver leerAjustePorBanco_/permiteAprobacionPorBanco_
+// en el bot) — para cada banco, crédito y/o débito/transferencias (incluye
+// Yape/Plin). Guardado: state.aprobacionesPorBanco={"BBVA":{credito,debito},...}.
+// Un banco no tocado todavía usa el default del bot: crédito sí, débito no.
+const APB_BANCOS=['BBVA','BCP','Interbank','Falabella','Pibank'];
+function abrirAprobacionesPorBancoModal(){
+  const cfg=state.aprobacionesPorBanco||{};
+  document.getElementById('apb-list').innerHTML=APB_BANCOS.map(b=>{
+    const c=cfg[b]||{};
+    const credito=c.credito===undefined?true:!!c.credito;
+    const debito=c.debito===undefined?false:!!c.debito;
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:9px 12px;margin-bottom:8px">`
+      +`<div style="font-size:13px;font-weight:600">${escapeHtml(b)}</div>`
+      +`<div style="display:flex;gap:16px">`
+      +`<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" class="apb-credito" data-banco="${b}" ${credito?'checked':''} style="width:auto">💳 Crédito</label>`
+      +`<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" class="apb-debito" data-banco="${b}" ${debito?'checked':''} style="width:auto">🏦 Débito/transf.</label>`
+      +`</div></div>`;
+  }).join('');
+  document.getElementById('apb-overlay').classList.add('open');
 }
-function cerrarDebitoTransfModal(){ document.getElementById('dta-overlay').classList.remove('open'); }
-function guardarDebitoTransf(){
-  const incluir=document.getElementById('dta-incluir').checked;
-  const antes=state.aprobacionesDebitoTransf;
-  state.aprobacionesDebitoTransf={incluir};
-  logActividad('aprobaciones_debito_transf_editado', `Débito/transferencias en Aprobaciones: ${incluir?'activado':'desactivado'}`, {snapshotAntes:antes});
+function cerrarAprobacionesPorBancoModal(){ document.getElementById('apb-overlay').classList.remove('open'); }
+function guardarAprobacionesPorBanco(){
+  const nuevo={};
+  APB_BANCOS.forEach(b=>{
+    const credito=document.querySelector(`.apb-credito[data-banco="${b}"]`).checked;
+    const debito=document.querySelector(`.apb-debito[data-banco="${b}"]`).checked;
+    nuevo[b]={credito,debito};
+  });
+  const antes=state.aprobacionesPorBanco;
+  state.aprobacionesPorBanco=nuevo;
+  logActividad('aprobaciones_por_banco_editado', 'Configuración de Aprobaciones por banco actualizada', {snapshotAntes:antes});
   saveState();
-  cerrarDebitoTransfModal();
-  toast(incluir?'✅ Ahora también te llegarán los de débito/transferencias':'✅ Guardado (débito/transferencias se seguirán ignorando)');
+  cerrarAprobacionesPorBancoModal();
+  toast('✅ Guardado');
 }
 // ── 📬 Correos importantes (no bancarios, ej. boleta de pago) ──────────────
 // La lista vive en state.correosImportantes (se sincroniza como cualquier otra
