@@ -3486,6 +3486,7 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
       <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirMisBancosModal()">🏦 Mis bancos</button>
       <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirCorreosIgnoradosModal()">🚫 Correos ignorados</button>
       <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirAutoTarjetaModal()">🤖 Registro automático</button>
+      <button class="config-action-btn neutral" style="font-size:10px;flex-shrink:0" onclick="abrirDebitoTransfModal()">🏦 Débito/transferencias</button>
       <button id="btn-vaciar-pendientes" class="config-action-btn danger" style="font-size:10px;display:none;flex-shrink:0" onclick="vaciarTodosPendientes()">🗑 Vaciar todos</button>
     </div>
   </div>
@@ -3672,6 +3673,17 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
       <button class="btn" onclick="cerrarAutoTarjetaModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="guardarAutoTarjeta()">Guardar</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="dta-overlay" onclick="if(event.target===this)cerrarDebitoTransfModal()">
+  <div class="modal" style="width:440px;max-width:96vw">
+    <div class="modal-title"><span>🏦 Débito/transferencias en Aprobaciones</span><button class="modal-close" onclick="cerrarDebitoTransfModal()">✕</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.5">Por defecto, los correos del banco de un consumo con tarjeta de <b>débito</b> o de una <b>transferencia entre tus cuentas</b> se ignoran del todo (no llegan al bot ni aquí a Aprobaciones) — solo llegan los de tarjeta de crédito y los que no se logran identificar bien. Actívalo si prefieres que esos también lleguen a Aprobaciones, igual que antes.</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="dta-incluir" style="width:auto">Sí, mándame también los de débito/transferencias</label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn" onclick="cerrarDebitoTransfModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarDebitoTransf()">Guardar</button>
     </div>
   </div>
 </div>
@@ -37539,6 +37551,23 @@ function guardarAutoTarjeta(){
   saveState();
   cerrarAutoTarjetaModal();
   toast(activo?'✅ Registro automático activado':'✅ Guardado (registro automático desactivado)');
+}
+// ── 🏦 Incluir débito/transferencias en Aprobaciones (ver leerAjusteDebitoTransf_ en el bot) ──
+// Por defecto (sección nunca guardada) incluir:false — se ignoran del todo.
+function abrirDebitoTransfModal(){
+  const a=state.aprobacionesDebitoTransf||{incluir:false};
+  document.getElementById('dta-incluir').checked=!!a.incluir;
+  document.getElementById('dta-overlay').classList.add('open');
+}
+function cerrarDebitoTransfModal(){ document.getElementById('dta-overlay').classList.remove('open'); }
+function guardarDebitoTransf(){
+  const incluir=document.getElementById('dta-incluir').checked;
+  const antes=state.aprobacionesDebitoTransf;
+  state.aprobacionesDebitoTransf={incluir};
+  logActividad('aprobaciones_debito_transf_editado', `Débito/transferencias en Aprobaciones: ${incluir?'activado':'desactivado'}`, {snapshotAntes:antes});
+  saveState();
+  cerrarDebitoTransfModal();
+  toast(incluir?'✅ Ahora también te llegarán los de débito/transferencias':'✅ Guardado (débito/transferencias se seguirán ignorando)');
 }
 // ── 📬 Correos importantes (no bancarios, ej. boleta de pago) ──────────────
 // La lista vive en state.correosImportantes (se sincroniza como cualquier otra
