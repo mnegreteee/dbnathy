@@ -13847,7 +13847,12 @@ async function avisarBotEntrada(intento){
     const {dispositivo,navegador}=detectarDispositivoNavegador();
     const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),6000);
     let res;
-    try{ res=await fetch('https://dbfinance-bot-nathy.miguelnegreteee.workers.dev/entrada',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({dispositivo,navegador}),signal:ctrl.signal}); }
+    // A PROPÓSITO va al Worker de MIGUEL (no al de Nathy): avisarEntradaDesdeApp
+    // vive ahí y usa SU bot/chat de Telegram para avisarle a él cuando Nathy entra
+    // a su app — ver avisarEntradaDesdeApp en index.js (valida el ID token de
+    // Nathy contra su propio proyecto de Firebase, pero el mensaje de Telegram
+    // sale por el bot de Miguel). No cambiar esto a dbfinance-bot-nathy.
+    try{ res=await fetch('https://dbfinance-bot.miguelo996600860.workers.dev/entrada',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({dispositivo,navegador}),signal:ctrl.signal}); }
     finally{ clearTimeout(t); }
     if(res && res.ok){ _entradaAvisada=true; return; }
     console.warn('Aviso de entrada: respuesta no OK ('+(res&&res.status)+'), intento '+intento);
