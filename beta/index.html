@@ -5177,9 +5177,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.31';
-const APP_VERSION_DATE = '19/12/26 - 20:26'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '📊 Top 10 Comercios ahora agrupa por comercio real, no por descripción exacta — las cuotas de una compra financiada ("SONY — Cuota 1/12", "— Cuota 2/12"...) ya no ocupan varios puestos del ranking por separado, se suman en uno solo.';
+const APP_VERSION = 'v1.183.32';
+const APP_VERSION_DATE = '19/12/26 - 20:56'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🧹 Changelog: se quitó la etiqueta "SOLO BETA" de 12 entradas (carruseles móviles y preselección de pago de combustible) que en realidad ya llevaban tiempo en producción. No cambia ninguna función, solo corrige el historial.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -35073,6 +35073,13 @@ function seedDemo(){
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
  {
+  "v": "v1.183.32",
+  "fecha": "19/12/26",
+  "cambios": [
+   "🧹 Se quitó la etiqueta \"🧪 SOLO BETA\" de 12 entradas de este changelog (los carruseles móviles y la preselección de pago de combustible) que ya estaban en producción desde hace tiempo — quedaron mal marcadas cuando se promovieron. Solo corrige el historial, ninguna función cambia."
+  ]
+ },
+ {
   "v": "v1.183.31",
   "fecha": "19/12/26",
   "cambios": [
@@ -35107,7 +35114,7 @@ const APP_CHANGELOG = [
   "v": "v1.183.27",
   "fecha": "16/12/26",
   "cambios": [
-   "🧪 SOLO BETA: ⛽ Combustible → al registrar el gasto de una recarga (GLP o Gasolina), ahora se pre-selecciona el mismo medio de pago (cuenta o tarjeta) que usaste la última vez — ya no hay que volver a elegirlo cada vez, solo confirmar."
+   "⛽ Combustible → al registrar el gasto de una recarga (GLP o Gasolina), ahora se pre-selecciona el mismo medio de pago (cuenta o tarjeta) que usaste la última vez — ya no hay que volver a elegirlo cada vez, solo confirmar."
   ]
  },
  {
@@ -35158,7 +35165,7 @@ const APP_CHANGELOG = [
   "v": "v1.183.20",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: se agregó el carrusel horizontal deslizable (en celular) a las tarjetas de resumen de: 🎯 Presupuesto, 🤝 Deudas (resumen general y cada Deuda Mayor), 💡 Pagos y Servicios Frecuentes (dentro de Deudas), ⛽ Combustible (GLP y Gasolina), 💼 Sueldos y AFP, 🏠 Hogar (las 3 vistas: lista, detalle de concepto y detalle de bolsa — reutilizado también en 🚗 Auto → Préstamo, que comparte el mismo bloque), 💰 Ahorros e Intereses, 🛒 Lista de Compras, 📈 Inversiones (resumen de cartera) y 📊 Análisis (tarjetitas sobre el gráfico). ⚖️ Comparativo no se tocó: no tiene tarjetas, así que no aplica el mismo patrón.",
+   "se agregó el carrusel horizontal deslizable (en celular) a las tarjetas de resumen de: 🎯 Presupuesto, 🤝 Deudas (resumen general y cada Deuda Mayor), 💡 Pagos y Servicios Frecuentes (dentro de Deudas), ⛽ Combustible (GLP y Gasolina), 💼 Sueldos y AFP, 🏠 Hogar (las 3 vistas: lista, detalle de concepto y detalle de bolsa — reutilizado también en 🚗 Auto → Préstamo, que comparte el mismo bloque), 💰 Ahorros e Intereses, 🛒 Lista de Compras, 📈 Inversiones (resumen de cartera) y 📊 Análisis (tarjetitas sobre el gráfico). ⚖️ Comparativo no se tocó: no tiene tarjetas, así que no aplica el mismo patrón.",
    "🐛 Arreglo: en el editor de widgets de Mi Resumen, el botón nuevo de Carrusel/Fijo se superponía con las flechas ▲▼ en pantallas angostas. Ahora los controles de cada widget bajan de línea en vez de encimarse."
   ]
  },
@@ -35166,58 +35173,58 @@ const APP_CHANGELOG = [
   "v": "v1.183.19",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: 💳 Créditos → Gráficos: las 4 tarjetas de la fila superior (Deuda por Tarjeta, Deuda por Categoría, Pagado vs. Pendiente, % Línea Usada) ahora forman un carrusel horizontal deslizable en celular, en vez de apilarse una debajo de otra. El mismo bloque en 📈 Inversiones → Composición del portafolio no cambió."
+   "💳 Créditos → Gráficos: las 4 tarjetas de la fila superior (Deuda por Tarjeta, Deuda por Categoría, Pagado vs. Pendiente, % Línea Usada) ahora forman un carrusel horizontal deslizable en celular, en vez de apilarse una debajo de otra. El mismo bloque en 📈 Inversiones → Composición del portafolio no cambió."
   ]
  },
  {
   "v": "v1.183.18",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: 💸 Gastos → se quitó el carrusel de 'Disponible para gastar este mes' / 'Tendencia diaria acumulada': vuelven a verse apiladas como antes, cada una con su propio desplegar/contraer.",
-   "🧪 SOLO BETA: 💳 Créditos → se quitó el carrusel de 'Insights de tus tarjetas' / 'Consumos Frecuentes': vuelven a verse apiladas como antes, cada una con su propio desplegar/contraer.",
-   "🧪 SOLO BETA: 🏠 Mi Resumen → ahora se puede elegir, widget por widget, si va al carrusel deslizable de celular o si se queda fijo (apilado a ancho completo, como antes del carrusel). El control está en ✏️ Editar → Mi Resumen, con el botón '↔️ Carrusel' / '📌 Fijo' junto a cada widget."
+   "💸 Gastos → se quitó el carrusel de 'Disponible para gastar este mes' / 'Tendencia diaria acumulada': vuelven a verse apiladas como antes, cada una con su propio desplegar/contraer.",
+   "💳 Créditos → se quitó el carrusel de 'Insights de tus tarjetas' / 'Consumos Frecuentes': vuelven a verse apiladas como antes, cada una con su propio desplegar/contraer.",
+   "🏠 Mi Resumen → ahora se puede elegir, widget por widget, si va al carrusel deslizable de celular o si se queda fijo (apilado a ancho completo, como antes del carrusel). El control está en ✏️ Editar → Mi Resumen, con el botón '↔️ Carrusel' / '📌 Fijo' junto a cada widget."
   ]
  },
  {
   "v": "v1.183.17",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: 📊 Finanzas → en el carrusel de celular, las tarjetas 'Ahorro Soles' y 'Ahorro Dólares' ahora muestran el monto grande a la izquierda y el detalle (vs. mes anterior, equivalencia, proyección TREA) a la derecha en vez de debajo, para quedar del mismo porte que las demás tarjetas del carrusel. En escritorio no cambia nada."
+   "📊 Finanzas → en el carrusel de celular, las tarjetas 'Ahorro Soles' y 'Ahorro Dólares' ahora muestran el monto grande a la izquierda y el detalle (vs. mes anterior, equivalencia, proyección TREA) a la derecha en vez de debajo, para quedar del mismo porte que las demás tarjetas del carrusel. En escritorio no cambia nada."
   ]
  },
  {
   "v": "v1.183.16",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: carrusel de tarjetas en celular (el de 💸 Gastos) ahora también en: 📊 Finanzas (Disponible, Proyección, Ahorros, Totales); 💸 Gastos ('Disponible para gastar este mes' y 'Tendencia diaria acumulada', conservando su desplegar/contraer); 🏠 Mi Resumen (todos los widgets activos); y 💳 Tarjetas (cada tarjeta de crédito, y también 'Insights de tus tarjetas' + 'Consumos Frecuentes'). En escritorio no cambia nada — solo aplica a la vista de celular."
+   "carrusel de tarjetas en celular (el de 💸 Gastos) ahora también en: 📊 Finanzas (Disponible, Proyección, Ahorros, Totales); 💸 Gastos ('Disponible para gastar este mes' y 'Tendencia diaria acumulada', conservando su desplegar/contraer); 🏠 Mi Resumen (todos los widgets activos); y 💳 Tarjetas (cada tarjeta de crédito, y también 'Insights de tus tarjetas' + 'Consumos Frecuentes'). En escritorio no cambia nada — solo aplica a la vista de celular."
   ]
  },
  {
   "v": "v1.183.15",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: 💸 Gastos → arreglado que el carrusel móvil se pasara de largo al llegar a la tarjeta más alta ('Con tarjetas') en vez de centrarse: el ajuste de alto ya no se aplica a mitad del arrastre (interfería con el snap nativo), sino recién cuando el deslizamiento termina."
+   "💸 Gastos → arreglado que el carrusel móvil se pasara de largo al llegar a la tarjeta más alta ('Con tarjetas') en vez de centrarse: el ajuste de alto ya no se aplica a mitad del arrastre (interfería con el snap nativo), sino recién cuando el deslizamiento termina."
   ]
  },
  {
   "v": "v1.183.14",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: 💸 Gastos → el carrusel móvil ahora solo se desliza de lado a lado y siempre queda centrado en una tarjeta completa (antes un swipe rápido o diagonal podía dejarlo a medias entre dos tarjetas, o mover la página hacia arriba/abajo a la vez)."
+   "💸 Gastos → el carrusel móvil ahora solo se desliza de lado a lado y siempre queda centrado en una tarjeta completa (antes un swipe rápido o diagonal podía dejarlo a medias entre dos tarjetas, o mover la página hacia arriba/abajo a la vez)."
   ]
  },
  {
   "v": "v1.183.13",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: 💸 Gastos → arreglado el espacio vacío que quedaba en el carrusel móvil: la franja del carrusel ahora ajusta su alto a la tarjeta que se está viendo (antes se quedaba con el alto de la tarjeta más alta aunque mostraras una más corta)."
+   "💸 Gastos → arreglado el espacio vacío que quedaba en el carrusel móvil: la franja del carrusel ahora ajusta su alto a la tarjeta que se está viendo (antes se quedaba con el alto de la tarjeta más alta aunque mostraras una más corta)."
   ]
  },
  {
   "v": "v1.183.12",
   "fecha": "15/12/26",
   "cambios": [
-   "🧪 SOLO BETA: 💸 Gastos → en celular, las 4 tarjetas de arriba (Total gastado, Promedio diario, Con tarjetas, Desde cuentas) ahora son un carrusel deslizable (una tarjeta a la vez, con puntos debajo) en vez de una cuadrícula apretada. Además 'Total gastado' y 'Promedio diario' ya no quedan con espacio vacío: muestran la comparación contra el mes anterior y el cierre proyectado. En computadora no cambia nada."
+   "💸 Gastos → en celular, las 4 tarjetas de arriba (Total gastado, Promedio diario, Con tarjetas, Desde cuentas) ahora son un carrusel deslizable (una tarjeta a la vez, con puntos debajo) en vez de una cuadrícula apretada. Además 'Total gastado' y 'Promedio diario' ya no quedan con espacio vacío: muestran la comparación contra el mes anterior y el cierre proyectado. En computadora no cambia nada."
   ]
  },
  {
