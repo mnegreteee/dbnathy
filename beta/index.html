@@ -5177,9 +5177,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.35';
-const APP_VERSION_DATE = '19/12/26 - 21:20'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '↩️ "Deshacer" (Actividad Reciente) ahora cubre 6 acciones más que antes no se podían revertir: cargos a una deuda, vacaciones (agendar/editar/eliminar/ajustes), aplicar una ubicación a todas las cuotas de una compra, vincular/desvincular cuotas de una reposición, y adelantar cuotas de una deuda mayor. Portado de la app de Miguel.';
+const APP_VERSION = 'v1.183.36';
+const APP_VERSION_DATE = '19/12/26 - 21:23'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '⏩ Al adelantar cuotas de una Deuda Mayor, ahora también se sincroniza el Pago Frecuente vinculado (si lo tiene) — antes, al adelantar las últimas cuotas de una deuda, el pago frecuente podía seguir apareciendo como pendiente ese mes. Portado de la app de Miguel.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -30665,10 +30665,27 @@ function dmAplicarAdelanto(){
   const sel=pend.slice(0,n); const tot=sel.reduce((s,c)=>s+c.monto,0);
   if(!confirm('¿Adelantar '+n+' cuota'+(n>1?'s':'')+' de «'+d.nombre+'» por '+dmFmt(tot,d.currency)+'?')) return;
   const hoy=todayISO();
-  sel.forEach(c=>{ c.pagado=true; c.adelantada=true; c.fechaAdelanto=hoy; delete c.viaPF; });
-  logActividad('deuda_mayor_adelanto',`Cuotas adelantadas: ${d.nombre} (#${sel[0].numero}${n>1?'–#'+sel[n-1].numero:''}) ${dmFmt(tot,d.currency)}`,{deudaMayorId:d.id,cuotasNumeros:sel.map(c=>c.numero)});
+  // Al adelantar cuotas (a diferencia de tildarlas una por una desde la
+  // tabla) antes no se avisaba al Pago Frecuente vinculado, así que si se
+  // adelantaban las últimas cuotas de una deuda, el pago frecuente seguía
+  // apareciendo pendiente ese mes (en Pagos Frecuentes y en la Proyección de
+  // cierre), porque dmSyncPFDesdeCuota solo se llamaba desde toggleDMCuotaPagado.
+  // Ahora se llama también aquí, por cada cuota adelantada, igual que si se
+  // hubiera tildado a mano. Portado de la app de Miguel (financedb).
+  const pfSincs=[];
+  sel.forEach(c=>{
+    c.pagado=true; c.adelantada=true; c.fechaAdelanto=hoy; delete c.viaPF;
+    const pfInfo=dmSyncPFDesdeCuota(d,c,true);
+    if(pfInfo) pfSincs.push(pfInfo);
+  });
+  logActividad('deuda_mayor_adelanto',`Cuotas adelantadas: ${d.nombre} (#${sel[0].numero}${n>1?'–#'+sel[n-1].numero:''}) ${dmFmt(tot,d.currency)}`,{deudaMayorId:d.id,cuotasNumeros:sel.map(c=>c.numero),pfSincronizados:pfSincs.map(x=>x.pfMarcaMk)});
   saveState(); closeDMAdelantoModal(); renderDMDetail();
-  toast('⏩ '+n+' cuota'+(n>1?'s':'')+' adelantada'+(n>1?'s':''));
+  const quedaPendiente=!dmNoPagadas(d).length;
+  const pf=dmPFDe(d);
+  let msg='⏩ '+n+' cuota'+(n>1?'s':'')+' adelantada'+(n>1?'s':'');
+  if(pfSincs.length) msg+=' · también marcado como pagado en «'+pfSincs[0].pfNombre+'» ('+pfSincs.map(x=>x.pfMarcaMk).join(', ')+')';
+  if(quedaPendiente&&pf) msg+=' · «'+d.nombre+'» ya quedó sin cuotas pendientes — recuerda pausar o borrar el pago frecuente «'+pf.nombre+'» vinculado'; // normalmente ya no se da: dmSyncPFDesdeCuota ya lo borra solo si terminó
+  toast(msg);
   try{ renderPagosFrecuentes(); }catch(e){}
 }
 
@@ -35226,6 +35243,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.36",
+  "fecha": "19/12/26",
+  "cambios": [
+   "⏩ Al adelantar cuotas de una Deuda Mayor, ahora se sincroniza el Pago Frecuente vinculado (si lo tiene): se marca como pagado el mes correspondiente, y si la deuda queda sin cuotas pendientes, el pago frecuente se elimina solo. Antes esto solo pasaba al tildar una cuota a mano desde la tabla, no al usar \"Adelantar cuotas\". Portado de la app de Miguel."
+  ]
+ },
  {
   "v": "v1.183.35",
   "fecha": "19/12/26",
