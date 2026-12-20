@@ -5189,9 +5189,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.21';
-const APP_VERSION_DATE = '19/12/26 - 20:34'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '📊 Top 10 Comercios ahora agrupa por comercio real, no por descripción exacta — las cuotas de una compra financiada ("SONY — Cuota 1/12", "— Cuota 2/12"...) ya no ocupan varios puestos del ranking por separado, se suman en uno solo.';
+const APP_VERSION = 'v1.183.22';
+const APP_VERSION_DATE = '19/12/26 - 21:03'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '↩️ Deshacer ahora también cubre las operaciones de cambio de moneda (compra/venta de USD): si eliminas una operación completa o le quitas la venta por error, "Deshacer" en Actividad Reciente la repone con sus movimientos. (El deshacer de un movimiento normal ya existía). Portado de la app de Miguel.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -6157,15 +6157,28 @@ function eliminarActividad(logId){
         state[arrKey].push(ref.filaSnapshot);
       }
     } else if(entry.tipo==='movimiento_eliminado'){
-      const m=ref.movimientoSnapshot;
-      if(m && !state.movimientos.some(x=>x.id===m.id)){
-        state.movimientos.push(m);
-        const a=m.currency==='PEN'?m.amount:0, usd=m.currency==='USD'?m.amount:0;
-        if(!state.cuentas) state.cuentas={};
-        if(m.type==='income') state.cuentas[m.account]=(state.cuentas[m.account]||0)+(m.currency==='PEN'?a:usd);
-        else if(m.type==='expense') state.cuentas[m.account]=(state.cuentas[m.account]||0)-(m.currency==='PEN'?a:usd);
-        else if(m.type==='ahorro') state.cuentas[m.account]=(state.cuentas[m.account]||0)+(m.currency==='PEN'?a:usd);
+      _restaurarMovimiento(ref.movimientoSnapshot);
+    } else if(entry.tipo==='tc_operacion_venta_quitada'){
+      // Deshacer "quitar la venta" de una operación de cambio de moneda:
+      // restaura los dos movimientos (USD y soles) que esa venta había
+      // generado y devuelve a la operación los datos de venta que tenía.
+      const opVQ=(state.tcOperaciones||[]).find(x=>x.id===ref.tcOpId);
+      if(opVQ && ref.ventaAntes){
+        _restaurarMovimiento(ref.ventaAntes.movVentaUsdSnapshot);
+        _restaurarMovimiento(ref.ventaAntes.movVentaSolSnapshot);
+        opVQ.fechaVenta=ref.ventaAntes.fechaVenta; opVQ.cuentaVenta=ref.ventaAntes.cuentaVenta; opVQ.montoDolaresVenta=ref.ventaAntes.montoDolaresVenta;
+        opVQ.tcVenta=ref.ventaAntes.tcVenta; opVQ.montoSolesVenta=ref.ventaAntes.montoSolesVenta; opVQ.catVenta=ref.ventaAntes.catVenta;
+        opVQ.movVentaUsdId=ref.ventaAntes.movVentaUsdId; opVQ.movVentaSolId=ref.ventaAntes.movVentaSolId;
       }
+    } else if(entry.tipo==='tc_operacion_eliminada'){
+      // Deshacer la eliminación COMPLETA de una operación de cambio de
+      // moneda: repone la operación y todos los movimientos que tenía
+      // (compra y, si la tenía, venta).
+      if(ref.opSnapshot && !(state.tcOperaciones||[]).some(x=>x.id===ref.opSnapshot.id)){
+        if(!state.tcOperaciones) state.tcOperaciones=[];
+        state.tcOperaciones.push(ref.opSnapshot);
+      }
+      if(Array.isArray(ref.movsSnapshot)) ref.movsSnapshot.forEach(m=>_restaurarMovimiento(m));
     } else if(entry.tipo==='tc_consumo_eliminado'){
       if(ref.snapshotsGrupo && Array.isArray(ref.snapshotsGrupo)){
         // Deshacer el borrado de una compra a cuotas COMPLETA: restaura
@@ -13640,6 +13653,18 @@ function _aplicarEfectoCuenta(m){
   if(m.type==='income') state.cuentas[m.account]=(state.cuentas[m.account]||0)+(m.currency==='PEN'?a:usd);
   else if(m.type==='expense') state.cuentas[m.account]=(state.cuentas[m.account]||0)-(m.currency==='PEN'?a:usd);
   else if(m.type==='ahorro') state.cuentas[m.account]=(state.cuentas[m.account]||0)+(m.currency==='PEN'?a:usd);
+}
+// Restaura un movimiento ya borrado a partir de su snapshot (vuelve a aplicar
+// su efecto en la cuenta y lo reinserta en state.movimientos) — pensado para
+// "Deshacer" desde Actividad Reciente. Portado de la app de Miguel: ahí se usa
+// no solo para deshacer el borrado de un movimiento suelto, sino también para
+// restaurar los movimientos ligados a una operación de cambio de moneda
+// (compra/venta de USD) cuando se deshace su eliminación o se deshace haberle
+// quitado la venta — ver tc_operacion_eliminada / tc_operacion_venta_quitada.
+function _restaurarMovimiento(m){
+  if(!m || state.movimientos.some(x=>x.id===m.id)) return;
+  state.movimientos.push(m);
+  _aplicarEfectoCuenta(m);
 }
 function deleteMovimiento(id,e){
   if(e&&e.stopPropagation) e.stopPropagation();
@@ -29213,17 +29238,28 @@ function saveTcOpVenta(){
 function deleteTcOpVenta(){
   const op=(state.tcOperaciones||[]).find(x=>x.id===editingTcOpVentaId);
   if(!op||!confirm('¿Quitar la venta de esta operación? La compra se mantiene.')) return;
+  // Snapshot de la venta ANTES de revertirla, para poder deshacerlo desde Actividad Reciente.
+  const movVentaUsdSnap=(state.movimientos||[]).find(m=>m.id===op.movVentaUsdId);
+  const movVentaSolSnap=(state.movimientos||[]).find(m=>m.id===op.movVentaSolId);
+  const ventaAntes={fechaVenta:op.fechaVenta, cuentaVenta:op.cuentaVenta, montoDolaresVenta:op.montoDolaresVenta, tcVenta:op.tcVenta, montoSolesVenta:op.montoSolesVenta, catVenta:op.catVenta, movVentaUsdId:op.movVentaUsdId, movVentaSolId:op.movVentaSolId, movVentaUsdSnapshot:movVentaUsdSnap?{...movVentaUsdSnap}:null, movVentaSolSnapshot:movVentaSolSnap?{...movVentaSolSnap}:null};
   tcOpRevertirMov(op.movVentaUsdId); tcOpRevertirMov(op.movVentaSolId);
   op.fechaVenta=null; op.cuentaVenta=null; op.montoDolaresVenta=null; op.tcVenta=null; op.montoSolesVenta=null;
   op.movVentaUsdId=null; op.movVentaSolId=null;
+  logActividad('tc_operacion_venta_quitada', 'Venta quitada de una operación de cambio de moneda', {tcOpId:op.id, ventaAntes});
   saveState(); closeTcOpVentaModal(); render(); toast('Venta quitada — la compra se mantiene','info');
 }
 function deleteTcOperacion(id){
   const op=(state.tcOperaciones||[]).find(x=>x.id===id);
   if(!op||!confirm('¿Eliminar esta operación? Se revertirán todos sus movimientos en tus cuentas.')) return;
+  // Snapshot de la operación y sus movimientos ANTES de borrarlos, para poder deshacerlo desde Actividad Reciente.
+  const movsSnapshot=['movCompraSolId','movCompraUsdId','movVentaUsdId','movVentaSolId']
+    .map(k=>op[k]&&(state.movimientos||[]).find(m=>m.id===op[k]))
+    .filter(Boolean).map(m=>({...m}));
+  const opSnapshot={...op};
   tcOpRevertirMov(op.movCompraSolId); tcOpRevertirMov(op.movCompraUsdId);
   tcOpRevertirMov(op.movVentaUsdId); tcOpRevertirMov(op.movVentaSolId);
   state.tcOperaciones=(state.tcOperaciones||[]).filter(x=>x.id!==id);
+  logActividad('tc_operacion_eliminada', `Operación de cambio eliminada: compra $ ${numFmtSigned(Number(op.montoDolaresCompra)||0,2)}`, {opSnapshot, movsSnapshot});
   saveState(); render();
 }
 
@@ -35084,6 +35120,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.22",
+  "fecha": "19/12/26",
+  "cambios": [
+   "↩️ \"Deshacer\" (Actividad Reciente) ahora también funciona para las operaciones de cambio de moneda: si eliminas una operación de compra/venta de USD completa, o le quitas la venta por error, puedes deshacerlo y se restauran la operación y sus movimientos en las cuentas correspondientes. El deshacer de un movimiento común ya funcionaba antes; esto llena el mismo hueco para las operaciones de cambio. Portado de la app de Miguel."
+  ]
+ },
  {
   "v": "v1.183.21",
   "fecha": "19/12/26",
