@@ -5177,9 +5177,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.36';
-const APP_VERSION_DATE = '19/12/26 - 21:23'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '⏩ Al adelantar cuotas de una Deuda Mayor, ahora también se sincroniza el Pago Frecuente vinculado (si lo tiene) — antes, al adelantar las últimas cuotas de una deuda, el pago frecuente podía seguir apareciendo como pendiente ese mes. Portado de la app de Miguel.';
+const APP_VERSION = 'v1.183.37';
+const APP_VERSION_DATE = '19/12/26 - 21:40'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '📄 Reportes PDF con el mismo estilo visual que la app de Miguel (banda con tu color de acento, numeración de página) y corregido un total que incluía por error deudas tuyas con otras personas dentro de "préstamos por cobrar". De paso, se corrigió un detalle menor donde la exportación de imagen del historial de Pago Frecuente usaba el color de acento de Miguel en vez del tuyo.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -15686,19 +15686,57 @@ function resumenTarjetasDelMes(y,m){
   }).filter(r=>r.gastoCorte>0.004||r.pagado>0.004);
 }
 
+// ── Estilo visual de los PDF de reportes: banda de color con el acento que
+// la usuaria eligió en Apariencia, y pie de página con numeración — esto
+// NO toca nada de los datos/cálculos de los reportes, solo la presentación.
+// Portado de financedb (usa la clave de acento propia de esta app, nathy_mf_accent).
+function pdfReportHeader(doc, pw, titulo, subtitulo){
+  const accent = localStorage.getItem('nathy_mf_accent') || '#5b8def';
+  const {r,g,b} = hexToRgb(accent);
+  doc.setFillColor(r,g,b);
+  doc.rect(0,0,pw,26,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(18); doc.setFont(undefined,'bold');
+  doc.text(titulo, 14, 15);
+  doc.setFontSize(11); doc.setFont(undefined,'normal');
+  doc.text(subtitulo, 14, 22);
+  doc.setTextColor(0);
+  return 36; // yy inicial tras el encabezado
+}
+function pdfReportSectionTitle(doc, pw, yy, txt){
+  const accent = localStorage.getItem('nathy_mf_accent') || '#5b8def';
+  const {r,g,b} = hexToRgb(shadeColor(accent, 85)); // tinte casi blanco del acento
+  doc.setFillColor(r,g,b); doc.rect(14,yy-5,pw-28,8,'F');
+  doc.setFontSize(11); doc.setFont(undefined,'bold'); doc.setTextColor(40);
+  doc.text(txt,16,yy);
+  doc.setFont(undefined,'normal'); doc.setFontSize(10); doc.setTextColor(0);
+  return yy+9;
+}
+function pdfReportFooter(doc){
+  const total = doc.internal.getNumberOfPages();
+  const accent = localStorage.getItem('nathy_mf_accent') || '#5b8def';
+  const {r,g,b} = hexToRgb(accent);
+  for(let i=1;i<=total;i++){
+    doc.setPage(i);
+    const pw = doc.internal.pageSize.getWidth();
+    doc.setDrawColor(r,g,b); doc.setLineWidth(0.4);
+    doc.line(14,283,pw-14,283);
+    doc.setFontSize(8); doc.setTextColor(150);
+    doc.text('Generado el '+new Date().toLocaleDateString('es-PE'), 14, 289);
+    doc.text('Página '+i+' de '+total, pw-14, 289, {align:'right'});
+    doc.setTextColor(0);
+  }
+}
+
 function generarReporteMensualPDF(y,m){
   const doc=new jspdf.jsPDF();
   const pw=doc.internal.pageSize.getWidth();
   let yy=20;
   const checkPage=(need)=>{ if(yy+need>280){ doc.addPage(); yy=20; } };
-  const sectionTitle=(txt)=>{ checkPage(15); doc.setFontSize(11); doc.setFont(undefined,'bold'); doc.text(txt,14,yy); yy+=2; doc.setLineWidth(0.2); doc.line(14,yy,pw-14,yy); yy+=7; doc.setFont(undefined,'normal'); doc.setFontSize(10); };
+  const sectionTitle=(txt)=>{ checkPage(15); yy=pdfReportSectionTitle(doc,pw,yy,txt); };
   const row=(label,val,bold)=>{ checkPage(8); if(bold) doc.setFont(undefined,'bold'); doc.text(label,14,yy); doc.text(val,pw-14,yy,{align:'right'}); yy+=6; if(bold) doc.setFont(undefined,'normal'); };
 
-  doc.setFontSize(18); doc.setFont(undefined,'bold');
-  doc.text('Reporte Financiero', 14, yy); yy+=8;
-  doc.setFontSize(12); doc.setFont(undefined,'normal'); doc.setTextColor(100);
-  doc.text(MONTHS[m]+' '+y, 14, yy); yy+=12;
-  doc.setTextColor(0);
+  yy = pdfReportHeader(doc, pw, 'Reporte Financiero', MONTHS[m]+' '+y);
 
   // ── Resumen del mes ──────────────────────────────
   const calc=calcMonth(y,m);
@@ -15837,7 +15875,10 @@ function generarReporteMensualPDF(y,m){
   }
 
   // ── Deudas (préstamos por cobrar) — estado ACTUAL, no histórico del mes ──
-  const deudasPend=(state.deudas||[]).filter(d=>d.status==='pendiente');
+  // "yo_debo" se excluye: esta sección es de préstamos por COBRAR (lo que te
+  // deben a ti), no de lo que tú le debes a alguien más — antes se contaban
+  // ambas direcciones juntas, inflando el "Total pendiente de cobro".
+  const deudasPend=(state.deudas||[]).filter(d=>d.status==='pendiente'&&d.direccion!=='yo_debo');
   if(deudasPend.length){
     const rate=state.tc?.venta||3.45;
     const totalPend=deudasPend.reduce((s,d)=>s+(d.currency==='USD'?d.monto*rate:d.monto),0);
@@ -15850,8 +15891,7 @@ function generarReporteMensualPDF(y,m){
     yy+=8;
   }
 
-  doc.setFontSize(8); doc.setTextColor(150);
-  doc.text('Generado el '+new Date().toLocaleDateString('es-PE'), 14, 290);
+  pdfReportFooter(doc);
   doc.save('reporte_'+MONTHS[m].toLowerCase()+'_'+y+'.pdf');
 }
 
@@ -15860,18 +15900,14 @@ function generarResumenAnualPDF(y){
   const pw=doc.internal.pageSize.getWidth();
   let yy=20;
 
-  doc.setFontSize(20); doc.setFont(undefined,'bold');
-  doc.text('Resumen Anual', 14, yy); yy+=9;
-  doc.setFontSize(13); doc.setFont(undefined,'normal'); doc.setTextColor(100);
-  doc.text(String(y), 14, yy); yy+=12;
-  doc.setTextColor(0);
+  yy = pdfReportHeader(doc, pw, 'Resumen Anual', String(y));
+  const sectionTitle=(txt)=>{ if(yy+15>280){doc.addPage();yy=20;} yy=pdfReportSectionTitle(doc,pw,yy,txt); };
 
   let totalIng=0, totalGas=0;
   const porMes=[];
   for(let m=0;m<12;m++){ const c=calcMonth(y,m); totalIng+=c.ingresos; totalGas+=c.gastos; porMes.push(c); }
 
-  doc.setFontSize(11); doc.text('Total del año', 14, yy); yy+=2;
-  doc.setLineWidth(0.2); doc.line(14,yy,pw-14,yy); yy+=7;
+  sectionTitle('Total del año');
   doc.setFontSize(10);
   doc.text('Total ingresado', 14, yy); doc.text('S/ '+numFmtSigned(totalIng,2), pw-14, yy, {align:'right'}); yy+=6;
   doc.text('Total gastado', 14, yy); doc.text('S/ '+numFmtSigned(totalGas,2), pw-14, yy, {align:'right'}); yy+=6;
@@ -15883,9 +15919,7 @@ function generarResumenAnualPDF(y){
   for(let m=0;m<12;m++){ totalGasPrev+=calcMonth(y-1,m).gastos; }
   if(totalGasPrev>0){
     const varGas=(totalGas-totalGasPrev)/totalGasPrev*100;
-    doc.setFontSize(11); doc.text('Comparado con '+(y-1), 14, yy); yy+=2;
-    doc.line(14,yy,pw-14,yy); yy+=7;
-    doc.setFontSize(10);
+    sectionTitle('Comparado con '+(y-1));
     doc.text('Gastaste '+(varGas>=0?'un '+varGas.toFixed(0)+'% más':'un '+Math.abs(varGas).toFixed(0)+'% menos')+' que en '+(y-1)+'.', 14, yy); yy+=10;
   }
 
@@ -15896,9 +15930,7 @@ function generarResumenAnualPDF(y){
   }
   const catEntries=Object.entries(catTotalesAnio).sort((a,b)=>b[1]-a[1]);
   if(catEntries.length){
-    doc.setFontSize(11); doc.text('Gasto por categoría (todo el año)', 14, yy); yy+=2;
-    doc.line(14,yy,pw-14,yy); yy+=7;
-    doc.setFontSize(10);
+    sectionTitle('Gasto por categoría (todo el año)');
     catEntries.forEach(([cat,total])=>{
       if(yy>270){ doc.addPage(); yy=20; }
       doc.text(stripEmojiPrefix(cat), 14, yy); doc.text('S/ '+numFmtSigned(total,2), pw-14, yy, {align:'right'}); yy+=6;
@@ -15906,9 +15938,7 @@ function generarResumenAnualPDF(y){
     yy+=4;
   }
 
-  if(yy>250){ doc.addPage(); yy=20; }
-  doc.setFontSize(11); doc.text('Detalle mes a mes', 14, yy); yy+=2;
-  doc.line(14,yy,pw-14,yy); yy+=7;
+  sectionTitle('Detalle mes a mes');
   doc.setFontSize(9); doc.setTextColor(120);
   doc.text('Mes', 14, yy); doc.text('Ingresos', 90, yy); doc.text('Gastos', 130, yy); doc.text('Resultado', pw-14, yy, {align:'right'});
   doc.setTextColor(0);
@@ -15922,8 +15952,7 @@ function generarResumenAnualPDF(y){
     yy+=6;
   });
 
-  doc.setFontSize(8); doc.setTextColor(150);
-  doc.text('Generado el '+new Date().toLocaleDateString('es-PE'), 14, 290);
+  pdfReportFooter(doc);
   doc.save('resumen_anual_'+y+'.pdf');
 }
 
@@ -26717,7 +26746,7 @@ function pfHistorialPartirLineas_(ctx, texto, maxAncho){
 function exportarPFHistorialImagen(){
   const data=window._pfHistorialExport;
   if(!data || !data.filas || !data.filas.length){ toast('No hay nada que exportar todavía'); return; }
-  const accent = localStorage.getItem('miguel_mf_accent') || '#5b8def';
+  const accent = localStorage.getItem('nathy_mf_accent') || '#5b8def'; // corregido: usaba la clave de acento de Miguel por error
   const W=680, PAD=24, FONT="-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
   const tmp=document.createElement('canvas'), tctx=tmp.getContext('2d');
   tctx.font='11px '+FONT;
@@ -35243,6 +35272,15 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.37",
+  "fecha": "19/12/26",
+  "cambios": [
+   "📄 Reportes PDF (mensual y resumen anual) con el mismo estilo visual que la app de Miguel: banda de color con tu acento en el título, títulos de sección resaltados, y pie de página con numeración (\"Página X de Y\"). Antes eran visualmente planos, sin color ni numeración.",
+   "🐛 El \"Total pendiente de cobro\" del reporte mensual (sección \"Préstamos por cobrar\") incluía por error las deudas donde tú le debes a alguien más, inflando el total — ahora solo cuenta lo que te deben a ti, igual que en el resto de la app.",
+   "🐛 La exportación de imagen del historial de Pago Frecuente usaba el color de acento de Miguel en vez del tuyo — corregido."
+  ]
+ },
  {
   "v": "v1.183.36",
   "fecha": "19/12/26",
