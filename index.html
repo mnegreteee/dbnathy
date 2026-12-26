@@ -5262,9 +5262,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.183.44';
-const APP_VERSION_DATE = '25/12/26 - 20:15'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🔮 Provisión de gastos: nuevo toggle 👤 Sin reposición (excluye cuotas que otra persona te repone) y una nueva sección que te dice para cuántos meses te alcanza tu liquidez de hoy.';
+const APP_VERSION = 'v1.183.45';
+const APP_VERSION_DATE = '26/12/26 - 13:07'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🔮 Provisión de gastos: nueva opción "Hasta donde alcance tu liquidez" + 🛟 nuevo widget de Dashboard "Meses que aguanta tu liquidez" (sin contar ingresos).';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -36138,6 +36138,14 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.183.45",
+  "fecha": "26/12/26",
+  "cambios": [
+   "🔮 Provisión de gastos: nueva opción de periodo \"Hasta donde alcance tu liquidez\" — en vez de elegir los meses a mano, se autoajusta al número de meses que dice \"Esa liquidez te alcanza para N meses\", para poder ver esos meses uno por uno (incluido el punto donde el saldo proyectado llega a cero, si lo hay).",
+   "🛟 Nuevo widget de Dashboard \"Meses que aguanta tu liquidez\" — visible por defecto, muestra cuántos meses te alcanza la liquidez de hoy SIN contar ingresos esperados (a diferencia de \"Proyección de cierre\", que sí los resta), con los mismos filtros de Sin reposición y Liquidez hoy ya configurados en Provisión de gastos."
+  ]
+ },
  {
   "v": "v1.183.37",
   "fecha": "24/12/26",
