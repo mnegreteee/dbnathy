@@ -5270,9 +5270,9 @@ body.privacy-barras-active :is([style*="var(--mono)"],.card-value,.mov-amount,.d
 //  VERSIÓN DE LA APP — actualizar en cada cambio solicitado
 //  Formato: vMAYOR.MENOR.PARCHE — fecha del último cambio
 // ══════════════════════════════════════════════════════
-const APP_VERSION = 'v1.184.0-beta1';
-const APP_VERSION_DATE = '30/12/26 - 11:01'; // hora de Lima, Peru (UTC-5)
-const APP_VERSION_NOTE = '🔥 Contador (NUEVO, solo en beta): crea tus propios contadores (nombre + emoji), con widget en el Dashboard, sección de detalle con estadísticas y emoji en el Calendario. Pendiente de pasar a producción.';
+const APP_VERSION = 'v1.184.1-beta1';
+const APP_VERSION_DATE = '30/12/26 - 12:14'; // hora de Lima, Peru (UTC-5)
+const APP_VERSION_NOTE = '🐛 Contador: el contador sembrado por defecto ("Contador" 🔥) ahora se guarda en la nube apenas se crea, en vez de quedarse solo en memoria — así el bot y el Atajo de Siri ya lo encuentran sin que tengas que editar nada primero. Pendiente de pasar a producción.';
 
 // ══════════════════════════════════════════════════════
 //  MODO BETA (prueba) — se detecta solo por la URL (/beta/ en la ruta), sin
@@ -32904,10 +32904,17 @@ function renderCalendario(){
 // ══════════════════════════════════════════════════════
 let CONTADOR_VISTA='lista', CONTADOR_ACTUAL=null;
 function contadorAsegurar(){
+  let _ctdNuevo=false;
   if(!Array.isArray(state.contadores)){
     state.contadores=[{id:'ctd-default', nombre:'Contador', emoji:'🔥', creado:Date.now()}];
+    _ctdNuevo=true;
   }
   if(!Array.isArray(state.contadorRegistros)) state.contadorRegistros=[];
+  // El contador sembrado por defecto solo vivía en memoria hasta que el
+  // usuario editaba algo — si solo abría la página y nunca creaba/editaba un
+  // contador, nunca se guardaba en la nube, así que el bot/Atajo de Siri (que
+  // leen directo de Firestore) no lo encontraban. Se guarda apenas se siembra.
+  if(_ctdNuevo && !demoMode) saveState();
 }
 function contadorListar(){ contadorAsegurar(); return state.contadores; }
 function contadorRegs(contadorId){
@@ -36655,6 +36662,13 @@ function seedDemo(){
 // Al publicar una versión nueva: agregar una entrada AL INICIO de APP_CHANGELOG
 // y actualizar APP_VERSION / APP_VERSION_DATE (el aviso compara APP_VERSION_DATE).
 const APP_CHANGELOG = [
+ {
+  "v": "v1.184.1-beta1",
+  "fecha": "30/12/26",
+  "cambios": [
+   "🐛 Contador: el contador por defecto (\"Contador\" 🔥) se sembraba solo en memoria la primera vez que se abría la página — si nunca editabas nada, nunca quedaba guardado en la nube, así que el bot de Telegram y el Atajo de Siri respondían \"Todavía no tienes ningún Contador creado\" aunque lo vieras en la app. Ahora se guarda apenas se crea."
+  ]
+ },
  {
   "v": "v1.184.0-beta1",
   "fecha": "30/12/26",
